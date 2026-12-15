@@ -101,13 +101,11 @@ button:hover {
   color: #fff;
 }
 
+/* On phones the panel sits on top, so the map controls and the OSM attribution stay visible. */
 @media (max-width: 640px) {
   #panel {
-    top: auto;
-    bottom: 16px;
-    left: 16px;
     right: 16px;
     width: auto;
-    max-height: 45%;
+    max-height: 40%;
   }
 }
