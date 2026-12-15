@@ -39,13 +39,12 @@ const unit = (n: number, u: Check['unit'], height = false) =>
   u === 'm²' ? m2(n) : u === 'm' ? (height ? h(n) : m(n)) : u === 'x' ? `${n.toFixed(2)}` : `${n.toFixed(1)} %`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-// shortcut: demo plot off Sukhumvit Soi 12, not yet checked against the zone map; move it once the zone is picked.
+// Demo plot in ย.10-4, Watthana, checked against BMA sheet 1039 (research/zone-check.md, D17). Side 1 faces the soi.
 const DEMO_PLOT: LngLat[] = [
-  [100.5588, 13.73625],
-  [100.559188, 13.736214],
-  [100.559244, 13.736521],
-  [100.558966, 13.736648],
-  [100.558763, 13.736503],
+  [100.5643, 13.738295],
+  [100.56469, 13.738242],
+  [100.56472, 13.73861],
+  [100.56433, 13.738663],
 ];
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -61,7 +60,7 @@ setWorkerUrl(workerUrl);
 const map = new Map({
   container: 'map',
   style: BASEMAP,
-  center: [100.559, 13.7364],
+  center: [100.56451, 13.73845],
   zoom: 17.3,
   pitch: 55,
   bearing: -25,
@@ -542,6 +541,10 @@ map.on('load', () => {
     hint('Click or tap each corner in turn. To close the plot, click the first corner again or press Finish plot.');
   });
 
+  // The demo plot's road side was checked on the map (D17): side 1 faces the soi. Tiles and the offline copy
+  // disagree on the nearest mapped road here, so it is set, not guessed. A new drawing guesses again.
+  [autoRoad, roadEdge] = [false, 0];
+  $('road-hint').textContent = 'Side 1 faces the soi. Change it if the plot faces another road.';
   const id = draw.getFeatureId();
   draw.addFeatures([
     {

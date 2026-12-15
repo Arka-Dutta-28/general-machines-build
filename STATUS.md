@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-16 (new demo plot in ย.10-4; agent/course T6, agent/team T7, agent/codex zone check merged; deployed)
+1. Demo plot moved to ย.10-4 (BMA sheet 1039, Watthana); the Soi 12 plot was in พ.5-4 commercial (Codex, D17). New default: 1,736 m², 4 corners, side 1 on the soi, 12 m right-of-way (a guess), condo. Max floor area 13,888 m², allowed space up to 93.4 m, max footprint 1,180 m², min open space 556 m². Tower on podium 9,008 m² (FAR 5.19, 36.4 m), slab 7,840 m² (FAR 4.52, 64 m); both pass, both stop at the road-width height limit (cl.49).
+2. Works: each rule's part of the allowed space lights in 3D on hover or tap, with the true slope (Course, T6, D27); a floor table whose totals match the ratio and checklist to the m² (Team, T7, D28); the page says "Demo plot checked against BMA sheet 1039, ย.10-4."
+3. Offline copy re-centred on the new plot (997 buildings, 440 roads, 54 KB gzipped; also covers Soi 31). Checked on the production build with OpenFreeMap blocked: same numbers, neighbours drawn, no errors.
+4. Tests: 48 pass, 0 fail, including Codex's Soi 31 fixture. Next: T1 (trace Y.10 so drawn plots are checked too), T9 (Gazette spot-check), mobile pass (T10), write-up (T11, Arka).
+5. Weak: the zone check covers the two demo plots only; a plot drawn elsewhere still gets Y.10 rules without a check.
+
 ## 2026-12-16 (Soi 31 numbers after T5; Codex's office cautions recorded)
 1. Soi 31 office demo (fixture `src/engine/fixtures/soi31.ts` on agent/codex), tower on podium: **9,521 m²** at 11 m with no station (stops under the 10,000 m² condition), **12,002 m²** with the station box ticked, **12,002 m²** on a 12 m road. Before T5 these were 8,753 / 10,450 / 10,450 m².
 2. Cause, checked by swapping files: all of the change is in T5's `concepts.ts`; the T14 envelope changes alone give the old numbers. Not the lower-tower rule: the new search places a slimmer tower further from the road (11 floors of 640 m², 51 m, where it was 8 floors of 784 m², 39 m). The 3 % lower-tower rule then trims it from 9,649 m² at 63 m to 9,521 m² at 51 m. So the entry below that says T5 made towers "wider and lower" is not true on this plot.

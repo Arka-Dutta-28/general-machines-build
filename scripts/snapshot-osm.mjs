@@ -3,7 +3,7 @@
 // Run by hand: node scripts/snapshot-osm.mjs [south west north east]. The tool never calls Overpass.
 import { writeFileSync } from 'node:fs';
 
-const [S, W, N, E] = process.argv.length === 6 ? process.argv.slice(2).map(Number) : [13.7314, 100.5530, 13.7414, 100.5650];
+const [S, W, N, E] = process.argv.length === 6 ? process.argv.slice(2).map(Number) : [13.7335, 100.5590, 13.7440, 100.5700];
 const query = `[out:json][timeout:120];
 (way["building"](${S},${W},${N},${E});relation["building"]["type"="multipolygon"](${S},${W},${N},${E});way["highway"](${S},${W},${N},${E}););
 out geom;`;

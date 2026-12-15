@@ -149,9 +149,15 @@ Engine rule for non-road edges, set by the design's total height H:
 - Building-to-building distances on one plot (MR 55 cl.48): version 1 designs place one building per plot.
 - Fire code, lifts and structure: out of scope for a pre-architect feasibility check.
 
-## D17. Zone boundary data. Lead, pending T1.
+## D17. Zone boundary data. Lead, pending T1; demo plot moved on Codex's check.
 - The BMA city-planning GIS (cityplangis.bangkok.go.th) reset the connection when we tried to reach it from India. The BMA web portal served HTML in place of a PDF. Our reviewers, in Bangalore, may meet the same block.
 - Plan: digitise one Y.10 area by hand from the official plan map, ship it as a static GeoJSON file, and label it "traced from the 2013 plan map". If the user draws a plot outside it, the tool warns.
+- **The first demo plot was not in Y.10.** The default plot off Sukhumvit Soi 12 was placed before any zone map was read. Codex checked it against the BMA's 2013 district sheet 1033 (Khlong Toei): all five corners lie 111–164 m south of Sukhumvit, inside the 200 m strip that the plan's annex puts in **พ.5-4 (commercial)**, not ย.10 (`research/zone-check.md`).
+- **Fix (2026-12-16):** the default is now a 1,736 m² plot in **ย.10-4**, Watthana, on sheet 1039 (`research/zone-check.md`), about 0.6 km north-east of the old one. Checks:
+  - the พ.5-3 strip along Asok Montri ends 200 m east of Asok's eastern right-of-way (annex p.196); the plot's corners are 275–320 m from the Asok carriageway, so it clears the line by about 65 m, at least 35 m allowing for the uncertainty in Asok's edge (Codex);
+  - about 348 m from Sukhumvit's northern right-of-way (Codex); the lead measured 357–412 m from the Sukhumvit centreline in OSM, so it is well outside the 200 m commercial strip along Sukhumvit;
+  - north of Sukhumvit, south of Khlong Saen Saep, west of Soi 49, which bound ย.10-4.
+- Side 1 faces a mapped soi; its right-of-way is still a user input (D8). The page says "Demo plot checked against BMA sheet 1039, ย.10-4." That covers the demo plot only; a plot the user draws elsewhere is not checked until T1.
 
 ## D18. Renderer: three.js for the envelope and the designs, MapLibre for the map and the neighbouring buildings. Arka.
 - Why: the height limit is a sloped plane (D10), and each rule has to be highlighted on its own. MapLibre's extruded layers draw only flat tops, and their opacity is set per layer, not per object.
@@ -209,8 +215,8 @@ Engine rule for non-road edges, set by the design's total height H:
 ## D24. Site data: OpenFreeMap tiles, with an offline OSM copy of the demo area. Course; the offline copy on Arka's request.
 - Neighbouring buildings and roads come from the OpenFreeMap vector tiles (OSM data, OpenMapTiles schema). Height is the tiles' `render_height`: the OSM `height` tag, else levels × 3.66 m, else 5 m.
 - Live Overpass queries were dropped. On 16 Dec the main server answered 502 "at capacity", one mirror was broken and the third took 25 s.
-- Fallback: `public/data/osm-demo.geojson`, 1,135 buildings and 542 car roads in a 1.3 × 1.1 km box round the demo plot, fetched once from Overpass by `scripts/snapshot-osm.mjs` with the same height rule. 66 KB gzipped. If the style does not load within 10 s, or three tile requests fail, the map switches to it and says so in the panel.
-- Limit: outside that box the fallback shows no buildings. 596 of the 1,135 buildings have no height or levels in OSM and stand at the 5 m default, in the tiles too.
+- Fallback: `public/data/osm-demo.geojson`, 997 buildings and 440 roads in a 1.2 × 1.2 km box (13.7335–13.7440 N, 100.5590–100.5700 E) round the demo plot, which also takes in the Soi 31 office example. Re-centred by the lead on 2026-12-16 when the demo plot moved (D17); first built round the Soi 12 plot. Fetched from Overpass by `scripts/snapshot-osm.mjs` with the same height rule. 54 KB gzipped. If the style does not load within 10 s, or three tile requests fail, the map switches to it and says so in the panel.
+- Limit: outside that box the fallback shows no buildings. 717 of the 997 buildings have no height or levels in OSM and stand at the 5 m default, in the tiles too.
 
 ## D25. Buildings on the plot are hidden: any building that overlaps it by more than a 0.5 m edge strip. Arka; the 0.5 m strip is Course's.
 - The plot is assumed to be cleared. A building that reaches more than 0.5 m inside the plot line is hidden, wherever its centre is.
@@ -220,6 +226,22 @@ Engine rule for non-road edges, set by the design's total height H:
 - For a new plot, the side whose midpoint is nearest a car road in the tiles (within 60 m) is preselected, and the panel says it is a guess. The user changes it in the list or by tapping the side on the map.
 - When a corner is added or removed, the sides renumber. The road side then follows its position (the side nearest the old midpoint), not its number.
 - The right-of-way stays a user input (D8). OSM almost never records it in Bangkok.
+- The demo plot is the exception: it starts on side 1, checked on the map (D17), because the tiles and the offline copy disagree on its nearest mapped road (side 3 online, side 1 offline). A new drawing guesses again. Lead, 2026-12-16.
+
+## D27. Each rule's part of the allowed space is shown on its own; open space as an even band. Course.
+- The brief asks that "each rule visibly changes" the allowed space. The page lists four rules with what each takes away. Pointing at a rule, tapping it, or pointing at its row on a design's checklist or in the map key shows its part in 3D:
+  - the road setback strip and the side setback strips, at every height of the space;
+  - for the height limit (D10), the steps cut off above the height where the slope meets the road setback, with the true slope drawn over them;
+  - for open space (D12), the ground the setbacks do not already leave open.
+- Each part is what that rule removes by itself. A corner within both setbacks shows in both.
+- Open space: the rules fix how much ground stays open, not where. When the setbacks leave too little, the rest is drawn as an even band just inside them, and the row says the band is one way to place it. The band runs the full height of the space, since open space must stay uncovered.
+- Not shown as a part: the floor area ratio (an amount, with no place), and the class limits (D6, D7) that stop the space under 23 m on a narrow road. That second one does change the space's shape; it could be a fifth row.
+
+## D28. Areas in whole square metres: each floor rounded up, the plot rounded down. Team.
+- Every floor area is rounded up to the next whole m² (`floorArea` in `src/engine/concepts.ts`), and the plot area down (`plotArea` in `src/geo.ts`, shared by the page and the engine). Totals are sums of the rounded floors.
+- Both directions are on the safe side: the building is never smaller than drawn and the plot never larger, so the floor area ratio is never understated.
+- The largest footprint is rounded down and the least open space is the rest of the plot, so the two add up to the plot.
+- Why: the floor table, the ratio, the open space and the checklist then agree to the last digit, so a client adding up the table gets the page's own number.
 
 ## Errors caught
 
@@ -232,17 +254,11 @@ Engine rule for non-road edges, set by the design's total height H:
 - Earlier: D11 stepped the window setback at 9 m; MR 55 cl.50(2) applies 3 m to the whole building (D11).
 - Note: the commit Arka cited (agent/codex 09aed07) holds Codex's condominium research, not these office checks. Each point above was re-read in the source by the lead before it was accepted.
 
+### By Codex, checking the demo plots against the zone map (2026-12-16)
+- The default demo plot off Sukhumvit Soi 12 was in พ.5-4 (commercial), not ย.10: every corner is within the 200 m strip south of Sukhumvit on BMA sheet 1033. The page showed Y.10 rules for it from the first deploy until this fix. Replaced by a plot in ย.10-4 on sheet 1039, with its distances from Sukhumvit and Asok Montri confirmed by Codex and measured again by the lead (D17, `research/zone-check.md`).
+- The Soi 31 office example is in ย.10-4 on sheet 1039 (`research/zone-check.md`).
+
 ### In AI search summaries, caught by reading the primary text
 - MR 33 cl.2: a search summary said 10 m of right-of-way for buildings > 30,000 m². The primary text says 18 m (D7).
 - MR 55: a search summary called the clause numbers 44 and 45 "inconsistent". Cl.44 is the general rule and cl.45 is the two-road case (D10).
 - The first summary attributed "FAR 7–8 for Y.9 and Y.10" to a property commentator. The plan text gives exactly 7 (Y.9, cl.16) and 8 (Y.10, cl.17).
-
-## D27. Each rule's part of the allowed space is shown on its own; open space as an even band. Course.
-- The brief asks that "each rule visibly changes" the allowed space. The page lists four rules with what each takes away. Pointing at a rule, tapping it, or pointing at its row on a design's checklist or in the map key shows its part in 3D:
-  - the road setback strip and the side setback strips, at every height of the space;
-  - for the height limit (D10), the steps cut off above the height where the slope meets the road setback, with the true slope drawn over them;
-  - for open space (D12), the ground the setbacks do not already leave open.
-- Each part is what that rule removes by itself. A corner within both setbacks shows in both.
-- Open space: the rules fix how much ground stays open, not where. When the setbacks leave too little, the rest is drawn as an even band just inside them, and the row says the band is one way to place it. The band runs the full height of the space, since open space must stay uncovered.
-- Not shown as a part: the floor area ratio (an amount, with no place), and the class limits (D6, D7) that stop the space under 23 m on a narrow road. That second one does change the space's shape; it could be a fifth row.
-
