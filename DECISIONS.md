@@ -157,3 +157,41 @@ Engine rule for non-road edges, set by the design's total height H:
 - MR 33 cl.2: a search summary said 10 m of right-of-way for buildings > 30,000 m². The primary text says 18 m (D7).
 - MR 55: a search summary called the clause numbers 44 and 45 "inconsistent". Cl.44 is the general rule and cl.45 is the two-road case (D10).
 - The first summary attributed "FAR 7–8 for Y.9 and Y.10" to a property commentator. The plan text gives exactly 7 (Y.9, cl.16) and 8 (Y.10, cl.17).
+
+## D18. Renderer: three.js for the envelope and the designs, MapLibre for the map and the neighbouring buildings. Arka.
+- Why: the height limit is a sloped plane (D10), and each rule has to be highlighted on its own. MapLibre's extruded layers draw only flat tops, and their opacity is set per layer, not per object.
+- This replaces the "fill-extrusion layers" line in PLAN.md and T6. Course's three.js layer shares MapLibre's depth buffer, so real buildings still hide the envelope where they stand in front of it.
+
+## D19. Office in Y.10: allowed, with a size condition (S1 cl.17(10), cl.36(2), cl.37)
+- An office is allowed in Y.10. An office with an **operating area** (พื้นที่ประกอบการ) **over 10,000 m²** is allowed only if either:
+  - (a) the plot fronts a public road with a right-of-way of at least 12 m, on the terms of cl.36(2): one plot side at least 12 m wide on that road, used as the access; the road runs continuously to another public road, at least 12 m at one end and at least 8 m at the other; and the plot lies within 200 m of that road's edge; or
+  - (b) the plot lies within 500 m of a mass-transit station, measured from the platform edge (cl.37).
+- The plan's "commercial use" caps (cl.17(9)) do not apply to offices, because cl.4 excludes offices from "การประกอบพาณิชยกรรม".
+- FAR 8, OSR 4% and the 50% planted share (D3) apply to the zone, not to the use, so they are unchanged.
+- Open questions, settled by Arka on 2026-12-16 (each was a proposed reading):
+  - **What counts as operating area?** Cl.4 defines it as the area used for the business, including areas in continuous use for it, inside or outside the building. **Arka:** the office building's whole floor area, parking included. This is the conservative reading: if it is wrong, it trips the 10,000 m² condition too early, never too late.
+  - **Must the road appear in the plan's road list?** Cl.36 opens "where located on a public road as listed with the land-use map". **Arka:** any public road that meets the widths qualifies, and the checklist adds a row saying "check the road is in the plan's road list". The list is in an annex we have not read.
+  - **Where do station locations come from?** No station data exists in the tool yet. **Arka:** a user tick box for version 1, labelled "assumed". Later, BTS and MRT platform outlines from OSM (railway=platform), shipped as a static file (T1).
+
+## D20. Office open space (non-residential rules)
+| Rule | Requirement | Source |
+|---|---|---|
+| Plan, Y.10 | ≥ 4 % of total floor area, half of it permeable | S1 cl.17(2) (unchanged) |
+| BMA Ordinance | ≥ 10 % of the plot | S4 cl.52(2) |
+| MR 33 (high-rise or extra-large, non-residential) | ≥ 10 % of the plot | S3 cl.6(2) |
+| MR 55 | ≥ 10 % of the largest floor | S2 cl.33(2) |
+- Every row binds, as in D12. At FAR 8 the plan's 4% of floor area equals 32% of the plot, so for a large office the plan's rule binds, as it does for condos. For a small office the 10% rules may bind.
+- Why an office falls under these rules: MR 55 cl.1 and BMA cl.4(106) define a commercial building (อาคารพาณิชย์) as one used for commerce *or business services*, and MR 55 cl.33(2) also covers "other buildings not used as homes". So the 10% rules apply under either reading.
+
+## D21. Office setbacks and front space: the same numbers as condos, with two differences
+- Road setback (BMA cl.50 para 2) names commercial buildings directly, so it applies to an office of **any** height, not only one over 2 storeys or 8 m. The condo exemption for small homes (3 storeys, 10 m, 1,000 m²) does not exist for offices.
+- **Rear walkway:** BMA cl.52(7) requires commercial buildings to keep an uncovered walkway behind the building, at least 2 m wide and connected through. *Proposed reading (pending Arka):* an office is a commercial building, so the walkway applies. It is a 2 m strip along the rear boundary, which in practice falls inside the 3 m or 6 m side setback (D11), so it binds only on paper. It goes on the checklist.
+- Unchanged: the window and boundary setbacks (D11), the high-rise and extra-large rules (D6, D7), the height plane (D10), and the 12 m front space or the cl.53 exemption (D13).
+
+## D22. Office parking (BMA cl.83(6), cl.84(6), cl.84(16), cl.85)
+- An office with at least 300 m² of office rooms needs parking at **1 space per 60 m²** (cl.84(6)). The area counts the office rooms and leaves out toilets, lifts, vaults and unoccupied document stores (cl.83, last paragraph).
+- A large building needs 1 per 120 m² (cl.84(16)). The larger figure binds (cl.85), so 1 per 60 m² always wins for offices.
+- **Arka:** apply 1 per 60 m² to the gross office floor area, excluding parking, at 30 m² per space (D14). We do not subtract toilets or lifts, so the count runs a little high. That is conservative.
+
+## D23. Office EIA: not researched
+- D15 covers condos only. Whether an office building of a given size needs an EIA has not been checked. The tool shows no EIA notice for offices, and the checklist says "not researched".
