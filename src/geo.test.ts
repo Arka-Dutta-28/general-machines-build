@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { area, inside, localFrame } from './geo.ts';
+import { area, inside, localFrame, overlapTest } from './geo.ts';
+
+test('a building overlaps the plot when any real part of it is on the plot', () => {
+  const overlaps = overlapTest([[0, 0], [20, 0], [20, 20], [0, 20]]);
+  const box = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  assert.equal(overlaps(box(5, 5, 10, 10)), true, 'inside');
+  assert.equal(overlaps(box(-10, -10, 30, 30)), true, 'covers the whole plot');
+  assert.equal(overlaps(box(17, 5, 25, 10)), true, 'straddles an edge, centre outside');
+  assert.equal(overlaps(box(19.7, 0, 30, 20)), false, 'neighbour wall 0.3 m inside the line');
+  assert.equal(overlaps(box(25, 0, 40, 20)), false, 'next door');
+});
 
 test('local frame matches published WGS84 degree lengths at 45°', () => {
   const { toLocal } = localFrame([0, 45]);
