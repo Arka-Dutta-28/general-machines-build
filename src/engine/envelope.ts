@@ -1,7 +1,8 @@
 import type { Polygon } from 'geojson'
+import { localFrame } from '../geo.ts'
 import type { BuildingType, When, ZoneRules } from '../rules/types.ts'
 import {
-  area, distanceTo, edges, extendPast, inset, length, projection, selfIntersects,
+  area, distanceTo, edges, extendPast, inset, length, selfIntersects,
   type Pt, type Region, type Ring, type Seg,
 } from './geometry.ts'
 
@@ -10,6 +11,8 @@ export interface Site {
   plot: Polygon
   /** Edge i runs from ring vertex i to vertex i + 1. Width is the full right of way in metres. */
   roads: { edge: number; width: number }[]
+  /** The user says a station is close enough for the rules that accept one (D19). Not checked. */
+  nearStation?: boolean
 }
 
 export interface Facts { type: BuildingType; height: number; gfa: number }
@@ -20,6 +23,7 @@ export interface LocalSite {
   area: number
   sides: Seg[]
   roads: { edge: number; width: number; seg: Seg; reach: Seg }[]
+  nearStation: boolean
   toLngLat: (p: Pt) => Pt
 }
 
@@ -31,8 +35,8 @@ export function readSite(site: Site): { site: LocalSite } | { errors: string[] }
   const open = raw.length > 1 && first[0] === last[0] && first[1] === last[1] ? raw.slice(0, -1) : raw
   if (open.length < 3) return { errors: ['The plot needs at least three corners.'] }
 
-  const { toLocal, toLngLat } = projection(open[0] as Pt)
-  const ring = open.map(toLocal)
+  const { toLocal, toLngLat } = localFrame(open[0] as Pt)
+  const ring = (open as Pt[]).map(toLocal)
   const errors: string[] = []
   if (selfIntersects(ring)) errors.push('The plot outline crosses itself.')
   const plotArea = area([ring])
@@ -60,6 +64,7 @@ export function readSite(site: Site): { site: LocalSite } | { errors: string[] }
         ]
         return { edge, width, seg, reach }
       }),
+      nearStation: !!site.nearStation,
       toLngLat,
     },
   }
@@ -128,14 +133,16 @@ export function regionAt(site: LocalSite, rules: ZoneRules, f: Facts, z: number,
 export const roadHeightLimit = (site: LocalSite, rules: ZoneRules, shape: Ring): number =>
   Math.min(...site.roads.map((r) => rules.roadHeight.ratio * (distanceTo(shape, [r.reach]) + r.width)))
 
-/** Does the site have the road this building needs? */
+/** Does the site have the road, or the station, that this building needs? */
 export function roadAccess(site: LocalSite, rules: ZoneRules, f: Facts) {
   return rules.roadAccess
     .filter((r) => applies(r.when, f))
     .map((r) => {
       // The law asks for one side this long on the road, so two short sides do not add up.
       const frontage = Math.max(0, ...site.roads.filter((s) => s.width >= r.minRoadWidth).map((s) => length(s.seg)))
-      return { rule: r, frontage, pass: frontage >= r.minFrontage - 0.005 }
+      const byRoad = frontage >= r.minFrontage - 0.005
+      const station = !byRoad && site.nearStation ? r.orStationWithin : undefined
+      return { rule: r, frontage, station, pass: byRoad || !!station }
     })
 }
 
@@ -149,7 +156,9 @@ export function buildingClasses(site: LocalSite, rules: ZoneRules, type: Buildin
   ].map((r) => r.when).filter((w) => !w.types || w.types.includes(type))
   const caps = (max: number, from: (w: When) => number | undefined, over: (w: When) => number | undefined) => {
     const under = whens.flatMap((w) => [(from(w) ?? Infinity) - 0.01, over(w) ?? Infinity])
-    return [...new Set([max, ...under.filter((v) => v > 0 && v < max)])].sort((a, b) => b - a)
+    const all = [...new Set([max, ...under.filter((v) => v > 0 && v < max)])].sort((a, b) => b - a)
+    // "Over 10,000" and "from 10,000" leave two ceilings 0.01 apart. The lower one is enough.
+    return all.filter((v, i) => i === all.length - 1 || v - all[i + 1] > 0.02)
   }
   const heights = caps(Infinity, (w) => w.heightFrom, (w) => w.heightOver)
   const gfas = caps(rules.far.max * site.area, (w) => w.gfaFrom, (w) => w.gfaOver)

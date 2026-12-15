@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { localFrame } from '../geo.ts'
 import type { ZoneRules } from '../rules/types.ts'
 import { zone } from '../rules/zone.ts'
-import { area, difference, distanceTo, edges, inset, inside, projection, selfIntersects, type Pt, type Ring } from './geometry.ts'
+import { area, difference, distanceTo, edges, inset, inside, selfIntersects, type Pt, type Ring } from './geometry.ts'
 import { buildingClasses, envelope, readSite, regionAt, roadHeightLimit, roadSetback, sideSetback, type Site } from './envelope.ts'
 import { checkDesign } from './concepts.ts'
 import { analyse, type Analysis } from './index.ts'
@@ -10,7 +11,7 @@ import { analyse, type Analysis } from './index.ts'
 /** The real zone, plus one banned use so that a failing checklist can be tested. */
 const RULES: ZoneRules = { ...zone, uses: { ...zone.uses, hotel: { allowed: false, source: 'test' } } }
 
-const { toLngLat } = projection([100.56, 13.74])
+const { toLngLat } = localFrame([100.56, 13.74])
 const makeSite = (ring: Ring, roads: Site['roads']): Site => ({
   plot: { type: 'Polygon', coordinates: [[...ring, ring[0]].map(toLngLat)] }, roads,
 })
@@ -156,9 +157,9 @@ test('the binding rule is the one whose removal lets the design grow', () => {
     const lifted = ok(analyse(site, 'condo', { ...RULES, ...lift[id] })).designs
     for (const kind of ['tower-on-podium', 'slab'] as const) {
       const [d, more] = [now[kind]!, lifted[kind]!]
-      assert.equal(d.binding?.rule?.id, id, `${kind} on a ${width} m road`)
-      assert.equal(d.binding.floorsFree, 0)
-      assert.ok(d.binding.floorsShort > 0 && d.binding.broken.some((c) => c.id === id))
+      const l = d.limitedBy!
+      assert.ok(l.isRule && l.floorsShort > 0, `${kind} on a ${width} m road`)
+      assert.equal(l.broken.find((c) => c.label === l.label && c.source === l.clause)?.id, id)
       assert.ok(more.gfa > d.gfa * 1.05, `${kind}: ${d.gfa} to ${more.gfa} without ${id}`)
     }
   }
@@ -166,14 +167,13 @@ test('the binding rule is the one whose removal lets the design grow', () => {
 
 test('a design that uses the whole ratio is bound by the ratio', () => {
   const d = ok(analyse(makeSite(SQUARE, [{ edge: 0, width: 30 }]), 'condo', RULES)).designs['tower-on-podium']!
-  assert.equal(d.binding?.rule?.id, 'far')
-  assert.equal(d.binding.floorsShort, 0)
+  assert.deepEqual([d.limitedBy!.label, d.limitedBy!.value, d.limitedBy!.floorsShort], ['Floor area ratio', 8, 0])
 })
 
 test('a slab stopped by our slimness limit does not blame a rule', () => {
   const big = L.map(([x, y]): Pt => [x * 2.5, y * 2.5])
   const d = ok(analyse(makeSite(big, [{ edge: 0, width: 30 }]), 'condo', RULES)).designs.slab!
-  assert.ok(d.binding!.floorsFree > 0 && d.binding!.floorsFree < d.binding!.floorsShort)
+  assert.ok(!d.limitedBy!.isRule && d.limitedBy!.floorsShort > 0)
 })
 
 test('a plot too slim for a high-rise still shows its low-rise envelope', () => {
@@ -181,13 +181,52 @@ test('a plot too slim for a high-rise still shows its low-rise envelope', () => 
   assert.ok(a.envelope.slices.length > 0 && a.envelope.height < 23)
 })
 
+test('office over 10,000 m² needs a 12 m road or a station (D19)', () => {
+  const run = (width: number, nearStation = false) => {
+    const d = ok(analyse({ ...makeSite(SQUARE, [{ edge: 0, width }]), nearStation }, 'office', zone)).designs['tower-on-podium']!
+    assert.ok(d.pass, JSON.stringify(d.checks.filter((c) => !c.pass)))
+    return d
+  }
+  // An 11 m road is wide enough for a high-rise, so only the office condition caps the floor area.
+  const narrow = run(11)
+  assert.ok(narrow.gfa <= 10_000)
+  assert.deepEqual([narrow.limitedBy!.clause, narrow.limitedBy!.value], ['Bangkok Comprehensive Plan 2013, cl.17(10) and cl.36(2)', 12])
+  const station = run(11, true)
+  assert.ok(station.gfa > 10_000 && station.checks.some((c) => c.id.startsWith('station')))
+  assert.ok(station.notices.some((n) => /Assumed.*500 m of a station/.test(n.text)))
+  const wide = run(12)
+  assert.ok(wide.gfa > 10_000 && wide.notices.some((n) => /road list/.test(n.text)))
+  // The station replaces the plan's road, not the fire rule: 8 m still blocks a high-rise.
+  assert.ok(run(8, true).height < 23)
+  // Condos have no such condition.
+  assert.ok(ok(analyse(makeSite(SQUARE, [{ edge: 0, width: 11 }]), 'condo', zone)).designs['tower-on-podium']!.gfa > 10_000)
+})
+
+test('office open space, walkway, parking and EIA rows (D20 to D23)', () => {
+  const a = ok(analyse(makeSite(SQUARE, [{ edge: 0, width: 20 }]), 'office', zone))
+  // 4 % of FAR 8 is 32 % of the plot, so the plan still sets the open space: 1,152 of 3,600 m².
+  near(a.limits.minOpenSpace, 1152, 0.1)
+  const d = a.designs['tower-on-podium']!
+  const open = d.checks.filter((c) => c.id.startsWith('open-space')).map((c) => [c.source.match(/cl.*/)![0], c.limit])
+  assert.deepEqual(open, [['cl.17(2)', 4], ['cl.52(2)', 10], ['cl.6(2)', 10], ['cl.33(2)', 10]])
+  assert.ok(d.checks.some((c) => c.source.endsWith('cl.52(7)') && c.limit === 2 && c.pass))
+  // One space per 60 m² of floor that is not parking, at 30 m² a space.
+  const offices = d.gfa - d.parking.area
+  assert.ok(d.parking.spaces >= offices / 60 && d.parking.spaces - 1 < (offices + 30) / 60)
+  assert.ok(d.notices.some((n) => /Not researched/.test(n.text)))
+  const condo = ok(analyse(makeSite(SQUARE, [{ edge: 0, width: 20 }]), 'condo', zone)).designs['tower-on-podium']!
+  assert.ok(!condo.checks.some((c) => c.source.endsWith('cl.52(7)')))
+  assert.equal(condo.parking.spaces, Math.ceil(condo.gfa / 120))
+})
+
 test('a type with no researched rules is refused', () => {
-  assert.ok('errors' in analyse(makeSite(SQUARE, [{ edge: 0, width: 12 }]), 'office', RULES))
+  assert.ok('errors' in analyse(makeSite(SQUARE, [{ edge: 0, width: 12 }]), 'hotel', zone))
 })
 
 test('the checklist fails a building that breaks the rules', () => {
   const site = local(makeSite(SQUARE, [{ edge: 0, width: 12 }]))
-  const bad = checkDesign(site, RULES, 'hotel', [{ name: 'x', ring: [[1, 1], [59, 1], [59, 61], [1, 61]], base: 0, floorHeight: 4, floors: 20 }])
+  const banned = { ...RULES, uses: { condo: { allowed: false, source: 'test' } } }
+  const bad = checkDesign(site, banned, 'condo', [{ name: 'x', ring: [[1, 1], [59, 1], [59, 61], [1, 61]], base: 0, floorHeight: 4, floors: 20 }])
   const failed = bad.filter((c) => !c.pass).map((c) => c.id)
   for (const id of ['use', 'inside', 'far', 'open-space-0', 'open-space-1', 'road-setback-12', 'side-setback', 'road-height'])
     assert.ok(failed.includes(id), `${id} should fail`)
@@ -236,7 +275,7 @@ test("random plots: every design passes its own checklist, quickly", () => {
     const roads = [{ edge: 0, width: 4 + rnd() * 36 }]
     if (rnd() > 0.5) roads.push({ edge: 1 + Math.floor(rnd() * (n - 1)), width: 4 + rnd() * 36 })
     const t0 = performance.now()
-    const a = ok(analyse(makeSite(ring, roads), 'condo', RULES))
+    const a = ok(analyse(makeSite(ring, roads), rnd() > 0.5 ? 'condo' : 'office', RULES))
     times.push(performance.now() - t0)
     plots++
     for (const d of Object.values(a.designs)) {

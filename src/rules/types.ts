@@ -44,12 +44,23 @@ export interface ZoneRules {
     metres?: number
     source: string
   }[]
-  /** Distance from the other boundaries. The largest one that applies wins. */
-  sideSetback: { when: When; metres: number; alsoRoad?: boolean; source: string }[]
+  /**
+   * Distance from the other boundaries. The largest one that applies wins. A rule with an
+   * `ownRow` label also gets a checklist row of its own, even when a larger one binds.
+   */
+  sideSetback: { when: When; metres: number; alsoRoad?: boolean; ownRow?: string; source: string }[]
   /** Height at any point <= ratio x horizontal distance to the far side of the road. */
   roadHeight: { ratio: number; source: string }
-  /** The road a building needs before it may be this large or this tall. */
-  roadAccess: { when: When; minRoadWidth: number; minFrontage: number; source: string }[]
+  /**
+   * The road a building needs before it may be this large or this tall. A site near a station
+   * meets a rule that has `orStationWithin` (metres) without that road. `confirm` names what
+   * the tool cannot check and the user must.
+   */
+  roadAccess: {
+    when: When; minRoadWidth: number; minFrontage: number; source: string
+    confirm?: string
+    orStationWithin?: { metres: number; source: string }
+  }[]
   /**
    * A clear space in front: `depth` deep along `shareOfPerimeter` of the building. Not needed
    * when more than `exemptShare` of the perimeter faces the road within `exemptWithin`.
@@ -58,7 +69,8 @@ export interface ZoneRules {
     floorsOver: number; depth: number; shareOfPerimeter: number
     exemptShare: number; exemptWithin: number; source: string; exemptSource: string
   }
-  parking: { when: When; floorAreaPerSpace: number; source: string }[]
+  /** The rule that asks for the most spaces wins. `excludesParking`: cars' own floor area does not count. */
+  parking: { when: When; floorAreaPerSpace: number; excludesParking?: boolean; source: string }[]
   /** Facts the user must know that are not a pass or a fail. */
   notices: { when: When; text: string; source: string }[]
 }
