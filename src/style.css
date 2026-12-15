@@ -477,6 +477,9 @@ h3 {
 
 .checks .pass .mark { color: var(--pass); }
 .checks .fail .mark { color: var(--fail); }
+/* "Not checked" is too wide for the mark column, so it sits above its text. */
+.checks .open .mark { grid-area: auto / 1 / auto / -1; color: var(--muted); }
+.checks .open :not(.mark) { grid-column: 2 / -1; }
 
 .checks .vs {
   text-align: right;
@@ -607,6 +610,7 @@ h3 {
 
 .sw.plot { border: 2px solid var(--accent); background: rgb(11 114 133 / 0.15); }
 .sw.road { height: 4px; border-radius: 2px; background: var(--road); }
+.sw.zone { height: 0; border-top: 2px dashed #8c5a2b; opacity: 0.7; }
 .sw.space { border: 1px solid var(--accent); background: rgb(11 114 133 / 0.3); }
 .sw.mass { border: 1px solid var(--mass-edge); background: var(--mass); }
 .sw.existing { background: var(--existing); }

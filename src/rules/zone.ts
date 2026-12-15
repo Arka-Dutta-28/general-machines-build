@@ -44,6 +44,9 @@ export const zone: ZoneRules = {
   sideSetback: [ // D11
     { when: {}, metres: 2, source: `${MR55}, cl.50(1)` },
     { when: { heightOver: 9 }, metres: 3, source: `${MR55}, cl.50(2)` },
+    // The ordinance counts storeys where the regulation measures height, so both apply. It asks for
+    // 3 m at the third storey only; we keep the whole building at 3 m.
+    { when: { floorsFrom: 3 }, metres: 3, source: `${BMA}, cl.54` },
     ...strictClass({ metres: 6, alsoRoad: true, source: `${MR33}, cl.4` }),
     { when: OFFICE, metres: 2, ownRow: 'Open walkway behind the building', source: `${BMA}, cl.52(7)` }, // D21
   ],
@@ -65,8 +68,21 @@ export const zone: ZoneRules = {
       orStationWithin: { metres: 500, source: `${PLAN}, cl.17(10) and cl.37` },
     },
   ],
-  frontSpace: { // D13
-    tiers: [{ floorsOver: 2, heightOver: 8, depth: 6 }, { floorsOver: 3, depth: 12 }],
+  frontSpace: { // D13. Commercial buildings need it at any size, and an office is one (D21).
+    tiers: [
+      { when: OFFICE, depth: 6 },
+      { when: { floorsFrom: 3 }, depth: 6 },
+      { when: { heightOver: 8 }, depth: 6 },
+      { when: { floorsFrom: 4 }, depth: 12 },
+    ],
+    // "Residential buildings of up to 3 storeys that are not beside a public way." The ordinance does
+    // not say how near "beside" is, so we use the 20 m of cl.53.
+    exemptAway: { types: ['condo'], maxFloors: 3 },
+    notChecked: [
+      'The front space is one unbroken strip, at least 1/6 of the building\'s outline long',
+      'The front space connects to the public road by an internal road at least 6 m wide',
+      'At least 5 m of clear height where that internal road passes under the building',
+    ],
     shareOfPerimeter: 1 / 6, source: `${BMA}, cl.52(6)`,
     exemptShare: 1 / 8, exemptWithin: 20, exemptSource: `${BMA}, cl.53`,
   },

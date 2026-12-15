@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-16 (agent/course D27 update, agent/team T16 b–d, agent/codex ย.10-4 trace merged; zone warning wired; deployed)
+1. Works: the ย.10-4 outline shows faintly on the map, and a drawn plot outside it, or only partly inside, gets a warning that the rules shown are for ย.10 (D32; checked online and offline on the production build). Course: a fifth rule row (a high-rise not allowed on this road) and open space drawn as a ground strip (D27). Team: window setback by storeys, front space by use, and its three unmeasured conditions listed as "Not checked" (T16 b–d, D31).
+2. Demo plot (1,736 m², side 1, 12 m, condo): unchanged at max floor area 13,888 m², allowed space 93.4 m, tower on podium 9,008 m² (FAR 5.19), slab 7,840 m² (FAR 4.52), no zone warning.
+3. Tests: 53 pass, 0 fail, including the new zone test (demo and Soi 31 inside, Soi 12 outside, a plot astride Sukhumvit partly inside).
+4. Next: T16 (a) road-setback trigger and (e) "assumed" rows (Team); T1 rest (airport height zones, no-build areas); mobile pass (T10); write-up (T11, Arka).
+5. Weak: the zone trace is map-level accurate, so plots within a few metres of the line can be misjudged; other Y.10 areas are not traced.
+
 ## 2026-12-16 (new demo plot in ย.10-4; agent/course T6, agent/team T7, agent/codex zone check merged; deployed)
 1. Demo plot moved to ย.10-4 (BMA sheet 1039, Watthana); the Soi 12 plot was in พ.5-4 commercial (Codex, D17). New default: 1,736 m², 4 corners, side 1 on the soi, 12 m right-of-way (a guess), condo. Max floor area 13,888 m², allowed space up to 93.4 m, max footprint 1,180 m², min open space 556 m². Tower on podium 9,008 m² (FAR 5.19, 36.4 m), slab 7,840 m² (FAR 4.52, 64 m); both pass, both stop at the road-width height limit (cl.49).
 2. Works: each rule's part of the allowed space lights in 3D on hover or tap, with the true slope (Course, T6, D27); a floor table whose totals match the ratio and checklist to the m² (Team, T7, D28); the page says "Demo plot checked against BMA sheet 1039, ย.10-4."

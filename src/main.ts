@@ -10,7 +10,7 @@ import {
   type GeoJSONStoreFeatures,
 } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
-import { plotArea, localFrame, type LngLat, type XY } from './geo';
+import { plotArea, localFrame, zoneShare, type LngLat, type XY } from './geo';
 import { createScene, dispose } from './scene';
 import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, sideNearestRoad, useSnapshot } from './site';
 import { buildMassing } from './envelope';
@@ -180,6 +180,17 @@ map.on('load', () => {
     return f?.geometry.type === 'Polygon' ? (f.geometry.coordinates[0].slice(0, -1) as LngLat[]) : null;
   };
 
+  // Zone ย.10-4 as Codex traced it from the 2013 plan (research/zone-y10-4.md), drawn faintly.
+  // A plot that is not wholly inside it gets a warning; the rules shown stay the Y.10 ones.
+  const ZONE_URL = new URL('zone-y10-4.geojson', document.baseURI).href;
+  let zoneRings: LngLat[][] | undefined;
+  map.addSource('zone', { type: 'geojson', data: ZONE_URL });
+  map.addLayer({
+    id: 'zone', type: 'line', source: 'zone',
+    paint: { 'line-color': '#8c5a2b', 'line-width': 2, 'line-opacity': 0.5, 'line-dasharray': [3, 2] },
+  });
+  fetch(ZONE_URL).then((r) => r.json()).then((f) => { zoneRings = f.geometry.coordinates; update(); }).catch(() => {});
+
   // The side marked as facing the road, drawn on the map.
   map.addSource('road-edge', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({
@@ -282,6 +293,12 @@ map.on('load', () => {
       const demo = ring.length === DEMO_PLOT.length && ring.every(([x, y], i) => Math.hypot(x - DEMO_PLOT[i][0], y - DEMO_PLOT[i][1]) < 1e-7);
       $('demo-note').hidden = !demo;
       $('hint').textContent = demo ? 'This is a demo plot. Draw a new plot, or edit its corners.' : '';
+      const share = zoneRings && zoneShare(ring, zoneRings);
+      const warn = $('zone-warn');
+      warn.hidden = !share || share === 'inside';
+      warn.textContent = share === 'partly'
+        ? 'This plot is only partly inside zone ย.10-4; the rules shown are for ย.10.'
+        : 'This plot is outside zone ย.10-4; the rules shown are for ย.10.';
       syncEdges(ring);
       const request: Request = {
         id: ++seq,
@@ -301,6 +318,7 @@ map.on('load', () => {
       $('plot-corners').textContent = '–';
       $('demo-note').hidden = true;
       $('hint').textContent = '';
+      $('zone-warn').hidden = true;
       edgeSelect.innerHTML = '';
       (map.getSource('road-edge') as import('maplibre-gl').GeoJSONSource).setData({ type: 'FeatureCollection', features: [] });
       render();
@@ -342,7 +360,7 @@ map.on('load', () => {
     // Only name a stricter class when one is left: "of any height" with the zone's full floor area is already the strictest.
     const more = [Number.isFinite(f.height) && 'taller', f.gfa < a.limits.zoneFloorArea - 1e-6 && 'larger'].filter(Boolean).join(' or ');
     out('env-class',
-      `Setbacks assume a building ${Number.isFinite(f.height) ? `up to ${h(f.height)} tall` : 'of any height'} with up to ${m2(f.gfa)} of floor area.` +
+      `Setbacks assume a building ${Number.isFinite(f.height) ? `up to ${h(f.height)} tall` : 'of any height'}${Number.isFinite(f.floors) ? ` and ${f.floors} storeys` : ''} with up to ${m2(f.gfa)} of floor area.` +
       (more ? ` A ${more} building falls into a stricter class (high-rise from 23 m, extra-large from 10,000 m²).` : ''));
 
     three.setOrigin(last.ring[0]);
@@ -435,9 +453,11 @@ map.on('load', () => {
       return `<li class="${c.pass ? 'pass' : 'fail'}" ${rule ? rowOf(rule) : ''}><span class="mark">${c.pass ? 'Pass' : 'Fail'}</span>` +
         `<span>${esc(c.label)}</span><span class="vs">${vs}</span><span class="src">${esc(c.source)}</span></li>`;
     }).join('');
+    const open = d.notChecked.map((n) =>
+      `<li class="open"><span class="mark">Not checked</span><span>${esc(n.label)}</span><span class="src">${esc(n.source)}</span></li>`).join('');
     const notices = d.notices.map((n) => `<p class="hint">${esc(n.text)} <em>${esc(n.source)}</em></p>`).join('');
     return `
-      <p class="verdict ${d.pass ? 'pass' : 'fail'}">${d.pass ? 'Passes every check' : `${failed} check${failed > 1 ? 's' : ''} failed`}</p>
+      <p class="verdict ${d.pass ? 'pass' : 'fail'}">${d.pass ? 'Passes every check' : `${failed} check${failed > 1 ? 's' : ''} failed`}${open ? `, ${d.notChecked.length} points not checked` : ''}</p>
       <dl class="summary">
         <dt>Height</dt><dd>${h(d.height)}</dd>
         <dt>Floor area</dt><dd>${m2(d.gfa)}</dd>
@@ -448,7 +468,7 @@ map.on('load', () => {
       </dl>
       ${limitHtml(d.limitedBy, d.gfa / a.plotArea)}
       ${floorTable(d, a.plotArea, a.envelope.assumes.type)}
-      <ul class="checks">${rows}</ul>${notices}`;
+      <ul class="checks">${rows}${open}</ul>${notices}`;
   }
 
   const pickRoad = (i: number) => {
