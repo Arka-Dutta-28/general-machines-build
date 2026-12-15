@@ -48,6 +48,11 @@ const DEMO_PLOT: LngLat[] = [
 ];
 
 const $ = (id: string) => document.getElementById(id)!;
+/** The quiet label at the top of the map while something is loading or working; null hides it. */
+const status = (text: string | null) => {
+  $('status').hidden = text === null;
+  if (text) $('status-text').textContent = text;
+};
 
 // MapLibre finds its worker next to its own module, which bundling moves. Point it at the real file.
 setWorkerUrl(workerUrl);
@@ -62,6 +67,16 @@ const map = new Map({
   maxPitch: 75,
 });
 map.addControl(new NavigationControl({ visualizePitch: true }), 'bottom-right');
+// Centre the view in the part of the map the panels leave showing. On wide screens the two cards
+// are symmetric and #panels has no box (display: contents), so this pads nothing.
+const pad = () => {
+  const r = $('panels').getBoundingClientRect();
+  const sheet = r.width > innerWidth / 2; // phones: a sheet across the top; otherwise a column on the left
+  map.setPadding({ top: sheet ? r.bottom : 0, left: sheet ? 0 : r.right, bottom: 0, right: 0 });
+};
+pad();
+addEventListener('resize', pad);
+$('zone-name').textContent = zone.name;
 if (import.meta.env.DEV) Object.assign(window, { map }); // for poking at it from the console
 
 // If OpenFreeMap fails, show a plain ground with the OSM snapshot of the demo area that ships with the site.
@@ -71,6 +86,7 @@ const offline = (why: string) => {
   const notice = $('map-notice');
   notice.textContent = `${why} Showing an offline copy of OpenStreetMap around the demo plot.`;
   notice.hidden = false;
+  $('legend-existing').textContent = 'Existing buildings, OpenStreetMap (offline copy)';
 };
 const styleFailed = () => {
   if (basemap !== 'loading') return;
@@ -92,6 +108,7 @@ map.on('error', (e) => {
 setTimeout(styleFailed, 10_000);
 
 map.on('load', () => {
+  status('Checking the plot against the rules');
   if (basemap === 'failed') useSnapshot(map);
   else if (!map.getSource('snapshot')) addBuildings(map, 'openmaptiles');
   const three = createScene(map);
@@ -176,9 +193,11 @@ map.on('load', () => {
   let next: Job | undefined;
   let seq = 0;
   let clearedAt = 0;
+  let slow: ReturnType<typeof setTimeout> | undefined;
   function ask(job: Job) {
     if (running) return void (next = job);
     running = job;
+    slow ??= setTimeout(() => $('status').hidden && status('Recalculating'), 400);
     worker.postMessage(job.request);
   }
   worker.onmessage = ({ data }: MessageEvent<{ id: number; result: Result }>) => {
@@ -188,6 +207,10 @@ map.on('load', () => {
       const job = next;
       next = undefined;
       ask(job);
+    } else {
+      clearTimeout(slow);
+      slow = undefined;
+      status(null);
     }
     if (data.id <= clearedAt) return; // The plot it describes has been removed.
     last = { ring, result: data.result };
@@ -271,9 +294,10 @@ map.on('load', () => {
     if (mass) three.scene.remove(mass), dispose(mass), (mass = undefined);
     const errors = $('errors');
     const out = (id: string, text: string) => ($(id).textContent = text);
+    legend();
     if (!last || 'errors' in last.result) {
       for (const id of ['max-gfa', 'env-height', 'max-footprint', 'min-open']) out(id, '–');
-      out('env-class', '');
+      out('env-class', plotRing() ? '' : 'Draw a plot on the map to see what the rules allow.');
       errors.hidden = !last;
       errors.textContent = last && 'errors' in last.result ? last.result.errors.join(' ') : '';
       $('design').innerHTML = '';
@@ -298,6 +322,14 @@ map.on('load', () => {
     three.repaint();
   }
 
+  /** The map key lists the design only while one is shown, by the name on its view switch. */
+  function legend() {
+    const input = document.querySelector('input[name=view]:checked') as HTMLInputElement;
+    const shown = !!last && !('errors' in last.result) && view() !== 'envelope' && !!last.result.designs[view() as Kind];
+    $('legend-design').hidden = !shown;
+    $('legend-design-name').textContent = `Design: ${input.nextElementSibling!.textContent!.toLowerCase()}`;
+  }
+
   function limitHtml(l: LimitedBy | null, far: number): string {
     if (!l) return '';
     if (!l.floorsShort) return '<p class="hint">Uses all the floor area the zone allows, to the nearest whole floor.</p>';
@@ -312,9 +344,9 @@ map.on('load', () => {
     const rows = d.checks.map((c) => {
       const isHeight = /height/i.test(c.id);
       const vs = c.actual === undefined ? '' :
-        ` ${unit(c.actual, c.unit, isHeight)} ${c.compare === '<=' ? '≤' : '≥'} ${unit(c.limit!, c.unit, isHeight)}`;
+        `${unit(c.actual, c.unit, isHeight)} ${c.compare === '<=' ? '≤' : '≥'} ${unit(c.limit!, c.unit, isHeight)}`;
       return `<li class="${c.pass ? 'pass' : 'fail'}"><span class="mark">${c.pass ? 'Pass' : 'Fail'}</span>` +
-        `${esc(c.label)}${vs}<span class="src">${esc(c.source)}</span></li>`;
+        `<span>${esc(c.label)}</span><span class="vs">${vs}</span><span class="src">${esc(c.source)}</span></li>`;
     }).join('');
     const notices = d.notices.map((n) => `<p class="hint">${esc(n.text)} <em>${esc(n.source)}</em></p>`).join('');
     return `
@@ -457,6 +489,4 @@ map.on('load', () => {
     },
   ]);
   selectPlot(id);
-
-  $('zone-name').textContent = zone.name;
 });
