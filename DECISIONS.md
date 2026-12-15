@@ -92,7 +92,7 @@ Applies to buildings over 2 storeys or over 8 m, and to large buildings:
 
 ## D10. Height limited by road width (BMA Ord. cl.49 para 1; MR 55 cl.44)
 - Building height at any point ≤ 2 × the horizontal distance from that point to the far side of the nearest public road. With right-of-way W and a point d metres inside the plot's road edge, the height there is ≤ 2 × (W + d).
-- This is a sloped plane rising away from the road, not a single number. The tool draws it as a stepped envelope.
+- This is a sloped plane rising away from the road, not a single number. The engine computes the envelope as a stack of slices, each under the plane, and the tool draws the plane itself as a slope (D18).
 - Height is measured from the road or ground level to the highest part of the building (MR 55 cl.44 para 2). Rooftop structures that are themselves "buildings" are excluded (cl.44 para 3, added by MR 68).
 - Not modelled: the 80 m road exception (BMA cl.49 para 2), the two-road rule (MR 55 cl.45) and the corner rule (cl.46). Version 1 assumes one frontage road. The tool will say so.
 
@@ -156,6 +156,8 @@ Engine rule for non-road edges, set by the design's total height H:
 ## D18. Renderer: three.js for the envelope and the designs, MapLibre for the map and the neighbouring buildings. Arka.
 - Why: the height limit is a sloped plane (D10), and each rule has to be highlighted on its own. MapLibre's extruded layers draw only flat tops, and their opacity is set per layer, not per object.
 - This replaces the "fill-extrusion layers" line in PLAN.md and T6. Course's three.js layer shares MapLibre's depth buffer, so real buildings still hide the envelope where they stand in front of it.
+- The engine does not change. It still returns the envelope as slices, each under the plane, and the floor areas come from those slices. three.js draws the plane itself as a slope above them.
+- Cost: two renderers on one canvas. `src/scene.ts` multiplies the camera matrix in float64 in JavaScript. On the GPU, float32 map coordinates would make the meshes jitter by metres.
 
 ## D19. Office in Y.10: allowed, with a size condition (S1 cl.17(10), cl.36(2), cl.37)
 - An office is allowed in Y.10. An office with an **operating area** (พื้นที่ประกอบการ) **over 10,000 m²** is allowed only if either:
@@ -199,6 +201,21 @@ Engine rule for non-road edges, set by the design's total height H:
 - Copy read: ASA's summary of the amendment (https://asa.or.th/laws/news20250801/). ASA's PDF of the Gazette text (https://download.asa.or.th/03media/04law/eqa/ma68(02)-10.pdf) has no usable text layer, so we have not read the Gazette wording ourselves. Add it to T9.
 - Codex's check named it "the 2025 amendment, item 27.3: ≥ 23 m or ≥ 10,000 m²". Office has been item 27.3 since before 2025. The amendment changed item 27's opening words, and the use condition (whole building, or ≥ 10,000 m² of office) is part of the test.
 - Like D15, this does not change the envelope. Almost every office tower the tool designs will trigger it, so the checklist flags it.
+
+## D24. Site data: OpenFreeMap tiles, with an offline OSM copy of the demo area. Course; the offline copy on Arka's request.
+- Neighbouring buildings and roads come from the OpenFreeMap vector tiles (OSM data, OpenMapTiles schema). Height is the tiles' `render_height`: the OSM `height` tag, else levels × 3.66 m, else 5 m.
+- Live Overpass queries were dropped. On 16 Dec the main server answered 502 "at capacity", one mirror was broken and the third took 25 s.
+- Fallback: `public/data/osm-demo.geojson`, 1,135 buildings and 542 car roads in a 1.3 × 1.1 km box round the demo plot, fetched once from Overpass by `scripts/snapshot-osm.mjs` with the same height rule. 66 KB gzipped. If the style does not load within 10 s, or three tile requests fail, the map switches to it and says so in the panel.
+- Limit: outside that box the fallback shows no buildings. 596 of the 1,135 buildings have no height or levels in OSM and stand at the 5 m default, in the tiles too.
+
+## D25. Buildings on the plot are hidden: any building that overlaps it by more than a 0.5 m edge strip. Arka; the 0.5 m strip is Course's.
+- The plot is assumed to be cleared. A building that reaches more than 0.5 m inside the plot line is hidden, wherever its centre is.
+- Why 0.5 m: the tiles store positions on a grid of 0.58 m at Bangkok (zoom 14), so a neighbour's wall drawn on the plot line can land up to 0.3 m inside it. Without the strip, neighbours would vanish.
+
+## D26. The road side starts as the side nearest a mapped road, and the user can change it. Course.
+- For a new plot, the side whose midpoint is nearest a car road in the tiles (within 60 m) is preselected, and the panel says it is a guess. The user changes it in the list or by tapping the side on the map.
+- When a corner is added or removed, the sides renumber. The road side then follows its position (the side nearest the old midpoint), not its number.
+- The right-of-way stays a user input (D8). OSM almost never records it in Bangkok.
 
 ## Errors caught
 
