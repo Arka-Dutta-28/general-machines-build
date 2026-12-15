@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-16 (agent/team T12 and agent/codex break-it tests merged, T13 done; deployed)
+1. Works: Office is on the menu with its own rules (D19 to D23); a "platform within 500 m (assumed)" tick box lifts the 10,000 m² office cap; heights never round up across a threshold (22.99 m reads 22.9 m); each design names the rule that stops it short of FAR 8; one lng/lat-to-metres conversion.
+2. Tests: 38 pass, 1 known failure marked todo (T14, huge-plot maximum ignores the 30,000 m² cap). Codex's browser checks are opt-in in `tests/live-break-it.mjs`.
+3. Assigned: T14 to Team (30,000 m² cap in the reported maximum; also, when the 10,000 m² office cap binds, "Stops at" should name it, not the height rule). T15 to Course (polygon closes early near the first corner; offline fallback misses a blocked `/planet` request).
+4. Next: T14, T15, T5 (designs that use more of FAR 8), T1 (trace Y.10), T7 polish, mobile check (T10).
+5. Weak: neither the demo plot nor the Soi 31 office example is checked against the Y.10 map; the station input is the user's word.
+
 ## 2026-12-16 (agent/course, agent/team and agent/codex merged; deployed)
 1. Works: the map now falls back to an offline OSM copy of the demo area when the tile server is down (checked on the production build with the server blocked), the road side can be tapped on the map, plots edit on touch screens, the 3D follows a drag, and each design says which rule stops it short of FAR 8.
 2. Tests: 34 pass, including Codex's nine hard-plot tests; the slim-plot bug Codex found (55 x 11 m plot, empty envelope) is fixed by Team.

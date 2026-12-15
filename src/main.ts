@@ -24,9 +24,18 @@ type Result = Analysis | { errors: string[] };
 type View = 'envelope' | Kind;
 
 const m = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString('en-US')} m`;
+// Height thresholds, read from the rules (heightFrom / heightOver), so no legal number is copied here.
+const THRESHOLDS = [...new Set(JSON.stringify(zone).match(/"height(?:From|Over)":\d+(?:\.\d+)?/g)?.map((x) => Number(x.split(':')[1])) ?? [])];
+/** A height, rounded down to 0.1 m so it never shows as reaching a threshold it is below (22.99 m reads 22.9 m). */
+const h = (n: number) => {
+  if (!Number.isFinite(n)) return 'no limit';
+  const down = Math.floor(n * 10 + 1e-9) / 10;
+  const over = THRESHOLDS.find((t) => down === t && n > t);
+  return over === undefined ? `${down.toLocaleString('en-US')} m` : `just over ${over} m`;
+};
 const m2 = (n: number) => `${Math.round(n).toLocaleString('en-US')} m²`;
-const unit = (n: number, u: Check['unit']) =>
-  u === 'm²' ? m2(n) : u === 'm' ? m(n) : u === 'x' ? `${n.toFixed(2)}` : `${n.toFixed(1)} %`;
+const unit = (n: number, u: Check['unit'], height = false) =>
+  u === 'm²' ? m2(n) : u === 'm' ? (height ? h(n) : m(n)) : u === 'x' ? `${n.toFixed(2)}` : `${n.toFixed(1)} %`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // shortcut: demo plot off Sukhumvit Soi 12, not yet checked against the zone map; move it once the zone is picked.
@@ -146,6 +155,9 @@ map.on('load', () => {
   const edgeSelect = $('road-edge') as HTMLSelectElement;
   const widthInput = $('road-width') as HTMLInputElement;
   const typeSelect = $('building-type') as HTMLSelectElement;
+  const stationBox = $('near-station') as HTMLInputElement;
+  const stationRule = zone.roadAccess.find((r) => r.orStationWithin)?.orStationWithin;
+  if (stationRule) $('near-station-label').textContent = `A mass-transit platform is within ${stationRule.metres} m (assumed)`;
   const view = (): View => (document.querySelector('input[name=view]:checked') as HTMLInputElement).value as View;
 
   // One request at a time. A drag makes about 60 a second and the engine answers about 15, so
@@ -230,6 +242,7 @@ map.on('load', () => {
         site: {
           plot: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
           roads: [{ edge: roadEdge, width: Number(widthInput.value) }],
+          nearStation: stationBox.checked,
         },
         type: typeSelect.value as BuildingType,
       };
@@ -262,12 +275,12 @@ map.on('load', () => {
     const a = last.result;
     errors.hidden = true;
     out('max-gfa', m2(a.limits.maxFloorArea));
-    out('env-height', m(a.envelope.height));
+    out('env-height', h(a.envelope.height));
     out('max-footprint', m2(a.limits.maxFootprint));
     out('min-open', m2(a.limits.minOpenSpace));
     const f = a.envelope.assumes;
     out('env-class',
-      `Setbacks assume a building ${Number.isFinite(f.height) ? `up to ${m(f.height)} tall` : 'of any height'} with up to ${m2(f.gfa)} of floor area. ` +
+      `Setbacks assume a building ${Number.isFinite(f.height) ? `up to ${h(f.height)} tall` : 'of any height'} with up to ${m2(f.gfa)} of floor area. ` +
       'A taller or larger building falls into a stricter class (high-rise from 23 m, extra-large from 10,000 m²).');
 
     three.setOrigin(last.ring[0]);
@@ -289,8 +302,9 @@ map.on('load', () => {
     if (!d) return '<p class="verdict fail">No design of this kind fits this plot.</p>';
     const failed = d.checks.filter((c) => !c.pass).length;
     const rows = d.checks.map((c) => {
+      const isHeight = /height/i.test(c.id);
       const vs = c.actual === undefined ? '' :
-        ` ${unit(c.actual, c.unit)} ${c.compare === '<=' ? '≤' : '≥'} ${unit(c.limit!, c.unit)}`;
+        ` ${unit(c.actual, c.unit, isHeight)} ${c.compare === '<=' ? '≤' : '≥'} ${unit(c.limit!, c.unit, isHeight)}`;
       return `<li class="${c.pass ? 'pass' : 'fail'}"><span class="mark">${c.pass ? 'Pass' : 'Fail'}</span>` +
         `${esc(c.label)}${vs}<span class="src">${esc(c.source)}</span></li>`;
     }).join('');
@@ -298,7 +312,7 @@ map.on('load', () => {
     return `
       <p class="verdict ${d.pass ? 'pass' : 'fail'}">${d.pass ? 'Passes every check' : `${failed} check${failed > 1 ? 's' : ''} failed`}</p>
       <dl class="summary">
-        <dt>Height</dt><dd>${m(d.height)}</dd>
+        <dt>Height</dt><dd>${h(d.height)}</dd>
         <dt>Floor area</dt><dd>${m2(d.gfa)}</dd>
         <dt>Floor area ratio</dt><dd>${(d.gfa / a.plotArea).toFixed(2)} of ${zone.far.max}</dd>
         <dt>Footprint</dt><dd>${m2(d.footprint)}</dd>
@@ -318,6 +332,7 @@ map.on('load', () => {
   edgeSelect.addEventListener('change', () => pickRoad(Number(edgeSelect.value)));
   widthInput.addEventListener('input', update);
   typeSelect.addEventListener('change', update);
+  stationBox.addEventListener('change', update);
   $('views').addEventListener('change', render);
 
   const EDIT_HINT = 'Drag a corner to move it, or the inside to move the plot. Tap a dot between corners to add a corner.';

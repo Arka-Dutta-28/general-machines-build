@@ -194,3 +194,11 @@ input[type='number'] {
 
 .verdict.fail { color: #b42318; }
 .verdict.pass { color: #1a7f37; }
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13px;
+  color: var(--ink);
+}
