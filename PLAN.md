@@ -22,11 +22,11 @@ A static web page. The user draws any plot shape on a map of Bangkok, inside the
 
 ## Technical approach (verify each library with Context7 before writing code)
 - **Stack:** a static site built with Vite. No backend, so it deploys to GitHub Pages.
-- **Map and 3D:** MapLibre GL JS, with a free vector basemap that carries building heights (candidate: OpenFreeMap; check its building `render_height`). The envelope and the designs draw as fill-extrusion layers, so all 3D lives in one renderer.
+- **Map and 3D:** MapLibre GL JS draws the map and the neighbouring buildings (OpenFreeMap tiles, extruded to `render_height`). three.js draws the envelope and the designs in a custom layer that shares the map's depth buffer (D18): the height plane slopes, and each rule must highlight on its own, which flat-topped extrusions cannot do.
 - **Drawing:** a MapLibre-compatible draw library (candidate: terra-draw). Check that it handles concave polygons and editing.
-- **Geometry:** project the plot to local metres around its centroid. Per-edge setbacks by polygon difference, with robust boolean operations (candidate: `polygon-clipping`). Each height step of the sloped plane becomes one extruded slice.
+- **Geometry:** local metres on the WGS84 ellipsoid from the plot's first corner (`src/geo.ts`, the one conversion; T12). Setbacks cut a strip along each edge and subtract it from the plot, with `clipper-lib` at 1 mm precision. Each height step of the sloped plane becomes one extruded slice.
 - **Site data:** basemap buildings for context. If coverage is thin in the chosen area, fall back to OSM buildings pre-fetched for the zone and shipped as static GeoJSON. No runtime calls to the Overpass API.
-- **Speed:** the rules engine is plain arithmetic on fewer than 100 vertices, so it recomputes on every input change, with no debounce needed beyond animation frames.
+- **Speed:** the engine takes 60 ms typically and up to 0.4 s on odd plots, so it runs in a Web Worker (`src/engine.worker.ts`, done in b16af12). During a drag only the newest answer is drawn.
 
 ## Who does what
 See TASKS.md. The rules engine is the part most likely to be wrong, so it gets its own owner, and Codex writes its tests from DECISIONS.md, not from the code.
