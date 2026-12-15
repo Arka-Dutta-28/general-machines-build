@@ -228,14 +228,15 @@ Engine rule for non-road edges, set by the design's total height H:
 - The right-of-way stays a user input (D8). OSM almost never records it in Bangkok.
 - The demo plot is the exception: it starts on side 1, checked on the map (D17), because the tiles and the offline copy disagree on its nearest mapped road (side 3 online, side 1 offline). A new drawing guesses again. Lead, 2026-12-16.
 
-## D27. Each rule's part of the allowed space is shown on its own; open space as an even band. Course.
-- The brief asks that "each rule visibly changes" the allowed space. The page lists four rules with what each takes away. Pointing at a rule, tapping it, or pointing at its row on a design's checklist or in the map key shows its part in 3D:
+## D27. Each rule's part of the allowed space is shown on its own; open space as an even band. Course; the fifth rule and the low band are Arka's.
+- The brief asks that "each rule visibly changes" the allowed space. The page lists up to five rules with what each takes away. Pointing at a rule, tapping it, or pointing at its row on a design's checklist or in the map key shows its part in 3D:
   - the road setback strip and the side setback strips, at every height of the space;
   - for the height limit (D10), the steps cut off above the height where the slope meets the road setback, with the true slope drawn over them;
+  - when the road is too narrow, or the frontage too short, for a high-rise (D6, D7; MR 33 cl.2), the space a high-rise of the same floor area would have had above the cap. This row shows only when the road is what stops a high-rise; when 6 m high-rise setbacks leave no room on the plot, the plot's shape stops it and there is nothing to show;
   - for open space (D12), the ground the setbacks do not already leave open.
 - Each part is what that rule removes by itself. A corner within both setbacks shows in both.
-- Open space: the rules fix how much ground stays open, not where. When the setbacks leave too little, the rest is drawn as an even band just inside them, and the row says the band is one way to place it. The band runs the full height of the space, since open space must stay uncovered.
-- Not shown as a part: the floor area ratio (an amount, with no place), and the class limits (D6, D7) that stop the space under 23 m on a narrow road. That second one does change the space's shape; it could be a fifth row.
+- Open space: the rules fix how much ground stays open, not where. When the setbacks leave too little, the rest is drawn as an even band just inside them, and the row says the band is one way to place it. The band is drawn as a 1 m strip on the ground: open space is ground, and on a large plot a full-height band read as a wall (Arka).
+- Not shown as a part: the floor area ratio, which is an amount with no place.
 
 ## D28. Areas in whole square metres: each floor rounded up, the plot rounded down. Team.
 - Every floor area is rounded up to the next whole m² (`floorArea` in `src/engine/concepts.ts`), and the plot area down (`plotArea` in `src/geo.ts`, shared by the page and the engine). Totals are sums of the rounded floors.

@@ -10,7 +10,7 @@ Take one: put your name in Owner, work on branch `agent/<name>` in your own work
 | T4 | Map shell: Vite + MapLibre, 3D basemap buildings, draw and edit a polygon, pick the road edge, road-width and type controls. Live wiring to T2. | Course, Lead | agent/course, main | done: shell, drawing, site layer, road side by tap (Course); road edge, width, type controls, worker wiring to T2 (Lead, on main) |
 | T5 | Designs: at least 2 massing generators (tower on podium; slab along the road; L or courtyard) that fit inside the envelope and hit a target FAR. Floor-by-floor areas and a checklist per design. | Team | agent/team | tower on podium and slab done, with the wider and lower shape preferred. Open: L or courtyard |
 | T6 | 3D rendering of envelope and designs in three.js (D18), through `src/scene.ts`. Draw the D10 height limit as a true slope over the engine's slices. Highlight the part of the envelope each rule cuts. | Lead, Course | main, agent/course | done: slices and designs (Lead); true slope, and each rule's part on hover or tap, with the map key (Course, D27) |
-| T7 | Client polish: layout, rules panel with clause references, numbers that add up, empty and error states, performance pass on a normal laptop. | Course | agent/course | part done: layout, type, map key, loading and working state, empty state. numbers that add up (Team, `agent/team`, ready to merge). Open: performance pass |
+| T7 | Client polish: layout, rules panel with clause references, numbers that add up, empty and error states, performance pass on a normal laptop. | Course | agent/course | part done: layout, type, map key, loading and working state, empty state, pass at 1366 x 768. numbers that add up (Team, `agent/team`, ready to merge). Open: performance pass |
 | T8 | Deploy: GitHub Pages workflow, public repo, check the live link while signed out. | Lead | | Course did the early deploy on Arka's request: public repo, Pages from `gh-pages`, workflow on `main`. Open: signed-out check after the first `main` deploy |
 | T9 | Spot-check the envelope-driving numbers (D3, D7, D9, D10, D11, D12) against the Royal Gazette originals, not the ASA consolidations. | | | open |
 | T10 | Break-it pass: odd plots, extreme inputs, mobile viewport. File the bugs found here. | Codex | agent/codex | live and merged checks run, failures filed, mobile pending |
@@ -151,6 +151,16 @@ Verified GitHub Pages and the local merged build at `6c22664`. Node tests passed
 - The map key folds; it starts folded on phones.
 - `DEMO_PLOT` not touched.
 - Checked in the browser on the demo plot and on a 50,000 m² plot (where open space takes 9,955 m²), with a mouse, by touch at 390 px, and offline. All six of Codex's live tests and 45 unit tests pass.
+
+### T6 fifth rule, open-space strip, and a pass at 1366 x 768 (Course, `agent/course`)
+- Fifth rule, "High-rise not allowed on this road" (MR 33 cl.2): when the road width or the frontage refuses a high-rise that would fit the plot, its row gives the shortfall and the volume lost above the cap. It lights a grey ghost of the high-rise space above the cap, and adds a row to the map key while it applies. `envelope.ts`: the slice loop of `envelope()` moved, unchanged, into `stack()`, so `cuts.ts` can stack the refused class. Two new tests: an 8 m road, and a 10 m frontage.
+- Open space is now a 1 m strip on the ground, not a band the full height of the space (D27).
+- 1366 x 768 leaves about 657 px for the page once the Windows taskbar and Chrome's bars are counted. At that size:
+  - the design switch sat 180 px below the results card; it now sits under the numbers. The rule list shows with "Allowed space"; a design shows its own figures and checklist, whose rule rows still light each part;
+  - the side picker and a shorter "Pick on map" button share a row, two hints are shorter, and screens under 820 px tall get tighter spacing, so the inputs down to the building type stay in view. At 768 px the inputs card no longer scrolls;
+  - checklist rows tied to a rule no longer sit 6 px right of the others; cards get thin scroll bars.
+- Bug on main from T6, fixed: a plot too small for the slope logged a three.js console error on every redraw (`add()` with nothing to add, `src/envelope.ts`). Nothing showed wrong on screen.
+- Copy on main, fixed: the class note under the numbers said "A taller or larger building falls into a stricter class" even when the space already assumed any height and the zone's full floor area. It now says so only when a stricter class is left. "Demo plot checked against BMA sheet 1039" now hides once the plot is no longer the demo plot.
 
 ### T7 numbers that add up (Team, `agent/team`)
 - **Table.** `src/floor-table.ts` prints every floor with homes or offices, parking and total, then the total ÷ plot = floor area ratio. It has no DOM code, so the test reads the same HTML that the page shows.
