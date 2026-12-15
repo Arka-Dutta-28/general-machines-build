@@ -280,14 +280,55 @@ test('the front space conditions we cannot measure are listed as not checked, on
     for (const d of Object.values(ok(analyse(makeSite(ring, [{ edge: 0, width: 12 }]), type, zone)).designs)) {
       const row = d?.checks.find((c) => c.id === 'front-space')
       if (!d || !row) continue
-      if (!/clear space/.test(row.label)) { exempt++; assert.deepEqual(d.notChecked, []); continue }
+      if (!/clear space/.test(row.label)) { exempt++; assert.ok(d.notChecked.every((n) => n.assumed)); continue }
       listed++
-      assert.equal(d.notChecked.length, 3)
-      for (const [i, re] of [/unbroken/, /connects to the public road.*6 m/, /5 m of clear height/].entries()) assert.match(d.notChecked[i].label, re)
-      assert.ok(d.notChecked.every((n) => n.source === zone.frontSpace.source))
+      const front = d.notChecked.filter((n) => !n.assumed)
+      assert.equal(front.length, 3)
+      for (const [i, re] of [/unbroken/, /connects to the public road.*6 m/, /5 m of clear height/].entries()) assert.match(front[i].label, re)
+      assert.ok(front.every((n) => n.source === zone.frontSpace.source))
       assert.ok(!d.checks.some((c) => d.notChecked.some((n) => n.label === c.label))) // never counted as a pass
     }
   assert.ok(listed && exempt, `${listed} listed, ${exempt} exempt`)
+})
+
+test('road setback bands cover only the buildings MR 55 cl.41 and BMA cl.50 name (D29)', () => {
+  const small = { type: 'condo' as const, height: 8, floors: 2, gfa: 2000 }
+  const at = (f: Partial<typeof small> | { type: 'office' }, width: number) => roadSetback(zone, { ...small, ...f }, width)
+  // Under every trigger: 3 m from the centre of a road under 6 m, and 1 m of clear space on any other.
+  for (const [width, metres, clause] of [[3, 1.5, 'cl.41'], [5.99, 1, 'cl.55'], [8, 1, 'cl.55'], [16, 1, 'cl.55'], [30, 1, 'cl.55']] as const) {
+    near(at({}, width).metres, metres, 1e-9)
+    assert.ok(at({}, width).source.endsWith(clause), `${width} m: ${at({}, width).source}`)
+  }
+  // Each trigger alone brings in all three bands, and the checklist names the law it comes from.
+  for (const [over, clause] of [[{ height: 8.01 }, 'cl.41'], [{ floors: 3 }, 'cl.41'], [{ type: 'office' }, 'cl.41'], [{ gfa: 2001 }, 'cl.50']] as const)
+    for (const [width, metres] of [[4, 4], [8, 2], [16, 1.6], [20, 2], [30, 2]]) {
+      near(at(over, width).metres, metres, 1e-9)
+      assert.ok(at(over, width).source.endsWith(clause), `${JSON.stringify(over)}: ${at(over, width).source}`)
+    }
+  // The ordinance exempts homes of 3 storeys, 10 m and 1,000 m². The regulation does not, so the band stays.
+  near(at({ height: 10, floors: 3, gfa: 1000 }, 8).metres, 2, 1e-9)
+
+  // A 4.5 m deep plot on an 8 m road has room only without the band: 4.5 - 2 - 2 m leaves 0.5 m, 4.5 - 1 - 2 m leaves 1.5 m.
+  const tight = local(makeSite([[0, 0], [5.5, 0], [5.5, 4.5], [0, 4.5]], [{ edge: 0, width: 8 }]))
+  const { facts } = envelope(tight, zone, 'condo')
+  assert.deepEqual([facts.height, facts.floors, facts.gfa <= 2000], [8, 2, true])
+})
+
+test('fire access and the rear walkway are listed as assumed, only for the buildings that need them', () => {
+  const assumed = (type: 'condo' | 'office', width: number) =>
+    Object.values(ok(analyse(makeSite(SQUARE, [{ edge: 0, width }]), type, zone)).designs).map((d) => {
+      const rows = d!.notChecked.filter((n) => n.assumed)
+      assert.ok(!d!.checks.some((c) => rows.some((n) => n.label === c.label))) // never counted as a pass
+      return rows.map((n) => n.source.match(/cl.*/)![0])
+    })
+  const [strip, round, walkway] = ['cl.2', 'cl.3', 'cl.52(7)']
+  // High-rise or extra-large on a 20 m road. An 8 m road allows neither.
+  assert.deepEqual(assumed('condo', 20), [[strip, round], [strip, round]])
+  assert.deepEqual(assumed('office', 20), [[strip, round, walkway], [strip, round, walkway]])
+  assert.deepEqual(assumed('condo', 8), [[], []])
+  assert.deepEqual(assumed('office', 8), [[walkway], [walkway]])
+  for (const [re, clause] of [[/12 m wide.*unbroken from the road/, 'cl.2'], [/6 m wide all round/, 'cl.3'], [/uncovered and connected/, 'cl.52(7)']] as const)
+    assert.ok(zone.assumed.some((r) => re.test(r.text) && r.source.endsWith(clause)))
 })
 
 test('the stated maximum is the one the road allows, and names the road it would take', () => {

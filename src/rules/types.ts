@@ -77,6 +77,8 @@ export interface ZoneRules {
   }
   /** The rule that asks for the most spaces wins. `excludesParking`: cars' own floor area does not count. */
   parking: { when: When; floorAreaPerSpace: number; excludesParking?: boolean; source: string }[]
+  /** Conditions the designs take as met and the tool does not measure. Shown on the checklist, never as a pass. */
+  assumed: { when: When; text: string; source: string }[]
   /** Facts the user must know that are not a pass or a fail. */
   notices: { when: When; text: string; source: string }[]
 }

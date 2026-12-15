@@ -34,12 +34,21 @@ export const zone: ZoneRules = {
     { when: OFFICE, min: 0.1, of: 'largest floor', source: `${MR55}, cl.33(2)` },
   ],
   planted: { shareOfOpenSpace: 0.5, source: `${PLAN}, cl.17(2)` }, // D3
-  // D9 and D21. The text covers condos over 2 storeys or 8 m, and offices of any height. We apply
-  // it to all, which is never too lenient.
+  // D9, D21 and D29. The regulation covers buildings over 2 storeys or 8 m and commercial buildings,
+  // and an office is one. The ordinance adds large buildings. Its exemption for small homes
+  // conflicts with the regulation, so it is not applied.
   frontSetback: [
-    { when: {}, roadUnder: 10, fromCentre: 6, source: `${BMA}, cl.50` },
-    { when: {}, roadFrom: 10, roadUnder: 20, widthFraction: 0.1, source: `${BMA}, cl.50` },
-    { when: {}, roadFrom: 20, metres: 2, source: `${BMA}, cl.50` }, // At exactly 20 m both give 2 m.
+    ...([
+      [{ heightOver: 8 }, `${MR55}, cl.41`], [{ floorsFrom: 3 }, `${MR55}, cl.41`], [OFFICE, `${MR55}, cl.41`],
+      [{ gfaOver: 2_000 }, `${BMA}, cl.50`], // A large building of 15 m or more is over 8 m already.
+    ] satisfies [When, string][]).flatMap(([when, source]) => [
+      { when, roadUnder: 10, fromCentre: 6, source },
+      { when, roadFrom: 10, roadUnder: 20, widthFraction: 0.1, source },
+      { when, roadFrom: 20, metres: 2, source }, // At exactly 20 m both give 2 m.
+    ]),
+    { when: {}, roadUnder: 6, fromCentre: 3, source: `${MR55}, cl.41` }, // Every building.
+    // Clear space all round. It shows only where no band applies: the bands never give less than 1 m.
+    { when: {}, metres: 1, source: `${BMA}, cl.55` },
   ],
   sideSetback: [ // D11
     { when: {}, metres: 2, source: `${MR55}, cl.50(1)` },
@@ -92,6 +101,17 @@ export const zone: ZoneRules = {
     // D22. The rate starts at 300 m² of office rooms. A building with no parking yet is all office,
     // so its whole floor area decides.
     { when: { ...OFFICE, gfaFrom: 300 }, floorAreaPerSpace: 60, excludesParking: true, source: `${BMA}, cl.84(6)` },
+  ],
+  assumed: [ // D7, D11 and D21
+    ...strictClass({
+      text: 'A clear strip at least 12 m wide for fire engines, unbroken from the road to the building',
+      source: `${MR33}, cl.2`,
+    }),
+    ...strictClass({
+      text: 'An open road at least 6 m wide all round the building for fire engines',
+      source: `${MR33}, cl.3`,
+    }),
+    { when: OFFICE, text: 'The walkway behind the building is uncovered and connected from end to end', source: `${BMA}, cl.52(7)` },
   ],
   notices: [
     { // D15

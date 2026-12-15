@@ -166,9 +166,11 @@ export function buildingClasses(site: LocalSite, rules: ZoneRules, type: Buildin
   const heights = caps(Infinity, (w) => w.heightFrom, (w) => w.heightOver)
   const gfas = caps(rules.far.max * site.area, (w) => w.gfaFrom, (w) => w.gfaOver)
   const storeys = [...new Set([Infinity, ...whens.flatMap((w) => (w.floorsFrom ? [w.floorsFrom - 1] : []))])]
+  const setbacks = (f: Facts) =>
+    [sideSetback(rules, f), ...site.roads.map((r) => roadSetback(rules, f, r.width))].map((l) => l.metres).join()
   return heights.flatMap((height) => gfas.flatMap((gfa) => storeys.map((floors) => ({ type, height, gfa, floors }))))
-    // Fewer storeys are worth a class of their own only where they bring the building closer to its neighbours.
-    .filter((f) => f.floors === Infinity || sideSetback(rules, f).metres < sideSetback(rules, { ...f, floors: Infinity }).metres)
+    // Fewer storeys are worth a class of their own only where they bring the building closer to a boundary.
+    .filter((f) => f.floors === Infinity || setbacks(f) !== setbacks({ ...f, floors: Infinity }))
 }
 
 export const isAllowed = (site: LocalSite, rules: ZoneRules, f: Facts) =>
