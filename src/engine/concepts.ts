@@ -55,6 +55,8 @@ export interface LimitedBy {
   unit?: Check['unit']
   /** False when our own design choices stop the design before any rule does. */
   isRule: boolean
+  /** True when a better road would allow more. The ratio is then out of reach at any height. */
+  byRoad: boolean
   /** Floors still missing on each tower or slab, at the same shape. 0 when the ratio is used up. */
   floorsShort: number
   /** Every rule that fails by the time the design reaches the zone's ratio. */
@@ -76,6 +78,11 @@ export interface Concept {
   limitedBy: LimitedBy | null
 }
 
+/**
+ * One floor of a volume in whole square metres, rounded up. Every total is a sum of these, so
+ * the table, the ratio and the checklist cannot disagree by a rounding.
+ */
+export const floorArea = (v: { ring: Ring }): number => Math.ceil(area([v.ring]) - 1e-3)
 const topOf = (v: Volume) => v.base + v.floors * v.floorHeight
 const TOL = 0.005 // Clipper rounds to 1 mm, so 5 mm is noise, not a breach.
 
@@ -121,9 +128,9 @@ function frontSpace(site: LocalSite, rules: ZoneRules, ring: Ring, floors: numbe
  */
 export function checkDesign(site: LocalSite, rules: ZoneRules, type: BuildingType, volumes: Volume[]): Check[] {
   const height = Math.max(...volumes.map(topOf))
-  const gfa = volumes.reduce((s, v) => s + v.floors * area([v.ring]), 0)
+  const gfa = volumes.reduce((s, v) => s + v.floors * floorArea(v), 0)
   const ground = volumes.filter((v) => v.base === 0)
-  const open = site.area - ground.reduce((s, v) => s + area([v.ring]), 0)
+  const open = site.area - ground.reduce((s, v) => s + floorArea(v), 0)
   const facts: Facts = { type, height, gfa }
   const atMost = (id: string, label: string, actual: number, limit: number, unit: Check['unit'], source: string, tol = TOL): Check =>
     ({ id, label, actual, limit, compare: '<=', unit, source, pass: actual <= limit + tol })
@@ -199,8 +206,8 @@ function limitedBy(site: LocalSite, rules: ZoneRules, type: BuildingType, volume
   const failed = (n: number) =>
     checkDesign(site, rules, type, volumes.map((v) => (v.base === top ? { ...v, floors: v.floors + n } : v)))
       .filter((c) => !c.pass)
-  const gfa = volumes.reduce((s, v) => s + v.floors * area([v.ring]), 0)
-  const perFloor = volumes.filter((v) => v.base === top).reduce((s, v) => s + area([v.ring]), 0)
+  const gfa = volumes.reduce((s, v) => s + v.floors * floorArea(v), 0)
+  const perFloor = volumes.filter((v) => v.base === top).reduce((s, v) => s + floorArea(v), 0)
   const floorsShort = Math.max(0, Math.floor((rules.far.max * site.area - gfa) / perFloor + 1e-6))
   const broken = floorsShort ? failed(floorsShort) : []
 
@@ -210,18 +217,18 @@ function limitedBy(site: LocalSite, rules: ZoneRules, type: BuildingType, volume
   const rule = failed(1).sort((a, b) => rank(a) - rank(b))[0]
   return rule
     ? { ...named(rule), floorsShort, broken }
-    : { label: 'Our own limits on the shape, such as how slim a building may be', clause: 'Design choice, not law', isRule: false, floorsShort, broken }
+    : { label: 'Our own limits on the shape, such as how slim a building may be', clause: 'Design choice, not law', isRule: false, byRoad: false, floorsShort, broken }
 }
 
 const isAccess = (c: Check) => /^(road-width|frontage)/.test(c.id)
-const named = (c: Check) => ({ label: c.label, clause: c.source, value: c.limit, unit: c.unit, isRule: true })
+const named = (c: Check) => ({ label: c.label, clause: c.source, value: c.limit, unit: c.unit, isRule: true, byRoad: isAccess(c) })
 
 function finish(site: LocalSite, rules: ZoneRules, kind: Kind, type: BuildingType, volumes: Volume[]): Concept {
   const levels = new Map<number, number>()
   for (const v of volumes)
     for (let i = 0; i < v.floors; i++) {
       const z = v.base + i * v.floorHeight
-      levels.set(z, (levels.get(z) ?? 0) + area([v.ring]))
+      levels.set(z, (levels.get(z) ?? 0) + floorArea(v))
     }
   const floorAreas = [...levels].sort((a, b) => a[0] - b[0]).map(([elevation, a], i) => ({ floor: i + 1, elevation, area: a, parking: 0 }))
   const gfa = floorAreas.reduce((s, f) => s + f.area, 0)
@@ -249,7 +256,7 @@ function finish(site: LocalSite, rules: ZoneRules, kind: Kind, type: BuildingTyp
           : rule.confirm ? [{ text: rule.confirm, source: rule.source }] : []),
       ...rules.notices.filter((n) => applies(n.when, facts)).map(({ text, source }) => ({ text, source })),
     ].filter((n, i, all) => all.findIndex((m) => m.text === n.text) === i),
-    footprint: area(volumes.filter((v) => v.base === 0).map((v) => v.ring)),
+    footprint: volumes.filter((v) => v.base === 0).reduce((s, v) => s + floorArea(v), 0),
     pass,
     limitedBy: pass ? limitedBy(site, rules, type, volumes) : null,
   }
@@ -258,12 +265,12 @@ function finish(site: LocalSite, rules: ZoneRules, kind: Kind, type: BuildingTyp
 /** The podium follows the plot's real outline, pulled in until it covers no more than `maxArea`. */
 function podiumRing(pulledIn: (extra: number) => Region, maxArea: number): Ring | undefined {
   const whole = largest(pulledIn(0))
-  if (!whole || area([whole]) <= maxArea) return whole
+  if (!whole || floorArea({ ring: whole }) <= maxArea) return whole
   let [lo, hi] = [0, Math.sqrt(area([whole]))]
   for (let i = 0; i < 12; i++) {
     const mid = (lo + hi) / 2
     const r = largest(pulledIn(mid))
-    if (r && area([r]) > maxArea) lo = mid
+    if (r && floorArea({ ring: r }) > maxArea) lo = mid
     else hi = mid
   }
   return largest(pulledIn(hi))
@@ -297,7 +304,7 @@ function massing(site: LocalSite, rules: ZoneRules, kind: Kind, cls: Facts, angl
     if (!podium) return null
   }
   const base = podium ? topOf(podium) : 0
-  const used = podium ? podium.floors * area([podium.ring]) : 0
+  const used = podium ? podium.floors * floorArea(podium) : 0
 
   const found: { gfa: number; volumes: Volume[] }[] = []
   let bestGfa = beat

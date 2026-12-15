@@ -1,5 +1,5 @@
 import type { Polygon } from 'geojson'
-import { localFrame } from '../geo.ts'
+import { localFrame, plotArea as wholePlotArea } from '../geo.ts'
 import type { BuildingType, When, ZoneRules } from '../rules/types.ts'
 import {
   area, distanceTo, edges, extendPast, inset, length, selfIntersects,
@@ -20,6 +20,7 @@ export interface Facts { type: BuildingType; height: number; gfa: number }
 /** A validated site in local metres. */
 export interface LocalSite {
   ring: Ring
+  /** Whole square metres. */
   area: number
   sides: Seg[]
   roads: { edge: number; width: number; seg: Seg; reach: Seg }[]
@@ -39,7 +40,7 @@ export function readSite(site: Site): { site: LocalSite } | { errors: string[] }
   const ring = (open as Pt[]).map(toLocal)
   const errors: string[] = []
   if (selfIntersects(ring)) errors.push('The plot outline crosses itself.')
-  const plotArea = area([ring])
+  const plotArea = wholePlotArea(ring)
   if (plotArea < 1) errors.push('The plot has no area.')
   if (!site.roads.length) errors.push('Mark at least one side of the plot as facing a road.')
   for (const r of site.roads) {

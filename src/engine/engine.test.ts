@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { floorTable } from '../floor-table.ts'
 import { localFrame } from '../geo.ts'
 import type { ZoneRules } from '../rules/types.ts'
 import { zone } from '../rules/zone.ts'
@@ -297,6 +298,63 @@ test('limitedBy names the office cap when a station would lift it, even if this 
     assert.match(now.limitedBy!.clause, /cl\.17\(10\)/, now.limitedBy!.label)
     assert.equal(now.limitedBy!.value, 12)
   }
+})
+
+/** The printed table as numbers: the floor rows, the total row, and the sentence under it. */
+const readTable = (html: string) => {
+  const rows = (part: string) => [...html.match(new RegExp(`<${part}>(.*)</${part}>`, 's'))![1].matchAll(/<tr>(.*?)<\/tr>/gs)]
+    .map((r) => [...r[1].matchAll(/<td>(.*?)<\/td>/g)].map((c) => Number(c[1].replaceAll(',', ''))))
+  const [, total, plot, far] = html.match(/([\d,]+) m² ÷ ([\d,]+) m² of plot = floor area ratio ([\d.]+)\./)!
+  return { floors: rows('tbody'), total: rows('tfoot')[0], sum: [total, plot].map((n) => Number(n.replaceAll(',', ''))), far }
+}
+
+test('the printed floor table adds up, and agrees with the ratio and the checklist exactly', () => {
+  const rnd = random(11)
+  let designs = 0
+  for (let k = 0; k < 40; k++) {
+    const n = 4 + Math.floor(rnd() * 5)
+    const ring = Array.from({ length: n }, (_, i): Pt => {
+      const t = ((i + rnd() * 0.6) / n) * 2 * Math.PI
+      const r = (18 + rnd() * 60) * (0.6 + 0.4 * rnd())
+      return [r * Math.cos(t), r * Math.sin(t)]
+    })
+    if (selfIntersects(ring)) continue
+    const type = k % 2 ? 'condo' : 'office'
+    const a = ok(analyse(makeSite(ring, [{ edge: 0, width: 6 + rnd() * 25 }]), type, zone))
+    for (const d of Object.values(a.designs)) {
+      if (!d) continue
+      designs++
+      const t = readTable(floorTable(d, a.plotArea, type))
+      const column = (i: number) => t.floors.reduce((s, r) => s + r[i], 0)
+      // Strict equality throughout: these are the digits a client would add up by hand.
+      assert.equal(t.floors.length, d.floorAreas.length)
+      for (const [use, parking, floor] of [...t.floors, t.total]) assert.equal(use + parking, floor)
+      assert.deepEqual([column(0), column(1), column(2)], t.total)
+      assert.deepEqual([t.total[1], t.total[2]], [d.parking.spaces * 30, d.gfa])
+      assert.deepEqual(t.sum, [d.gfa, a.plotArea])
+      const far = d.checks.find((c) => c.id === 'far')!
+      assert.equal(t.sum[0] / t.sum[1], far.actual)
+      assert.equal(t.far, far.actual!.toFixed(2))
+      const osr = d.checks.find((c) => c.source.endsWith('cl.17(2)'))!
+      assert.equal((100 * (a.plotArea - d.footprint)) / t.total[2], osr.actual)
+      assert.equal(d.blocks.reduce((s, b) => s + b.properties.floorArea, 0), t.total[2])
+      // Whole metres must not drift from the drawn shapes: under 1 m² for each floor of each block.
+      const drawn = d.blocks.reduce((s, b) => s + b.properties.floors * area([b.geometry.coordinates[0].map((p) => localFrame(b.geometry.coordinates[0][0] as Pt).toLocal(p as Pt)) as Ring]), 0)
+      const parts = d.blocks.reduce((s, b) => s + b.properties.floors, 0)
+      assert.ok(d.gfa >= drawn - 1 && d.gfa - drawn < parts + 1, `${d.gfa} against ${drawn}`)
+    }
+  }
+  assert.ok(designs > 50, String(designs))
+})
+
+test('byRoad marks designs that the road keeps from the ratio, and only those', () => {
+  const run = (ring: Ring, width: number) => ok(analyse(makeSite(ring, [{ edge: 0, width }]), 'condo', zone))
+  const huge: Ring = [[0, 0], [200, 0], [200, 200], [0, 200]]
+  const flags = (a: Analysis) => Object.values(a.designs).map((d) => d!.limitedBy!.byRoad)
+  assert.deepEqual(flags(run(huge, 12)), [true, true]) // capped at 30,000 m²
+  assert.deepEqual(flags(run(SQUARE, 8)), [true, true]) // no high-rise on an 8 m road
+  assert.deepEqual(flags(run(L, 20)), [false, false]) // height against road width
+  assert.deepEqual(flags(run(SQUARE, 30)), [false, false]) // the ratio itself
 })
 
 test('a type with no researched rules is refused', () => {

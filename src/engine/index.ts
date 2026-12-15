@@ -2,7 +2,7 @@ import type { Feature, MultiPolygon, Polygon, Position } from 'geojson'
 import type { BuildingType, ZoneRules } from '../rules/types.ts'
 import { area, polygons, type Pt, type Region, type Ring } from './geometry.ts'
 import { accessCap, envelope, maxFootprint, readSite, type AccessCap, type Facts, type Site, type Slice } from './envelope.ts'
-import { concept, type Concept, type Kind } from './concepts.ts'
+import { concept, floorArea, type Concept, type Kind } from './concepts.ts'
 import { cuts, type Cut } from './cuts.ts'
 
 export type { Site, Facts } from './envelope.ts'
@@ -59,18 +59,22 @@ export function analyse(input: Site, type: BuildingType, rules: ZoneRules): Anal
   const each = cuts(site, rules, env.facts, env.slices, env.height, footprint, maxFloorArea)
   const perFloorArea = rules.openSpace.filter((r) => r.of === 'total floor area').reduce((m, r) => Math.max(m, r.min), 0)
 
+  const cappedBy = accessCap(site, rules, type, maxFloorArea)
+
   const design = (kind: Kind): Design | null => {
     const c = concept(site, rules, kind, type)
     if (!c) return null
     const { volumes, ...rest } = c
     return {
       ...rest,
+      // Even a design stopped by its height cannot reach the ratio when the road caps the whole plot.
+      limitedBy: rest.limitedBy && { ...rest.limitedBy, byRoad: rest.limitedBy.byRoad || !!cappedBy },
       blocks: volumes.map((v) => ({
         type: 'Feature',
         geometry: { type: 'Polygon', coordinates: polygon(v.ring) },
         properties: {
           name: v.name, base: v.base, top: v.base + v.floors * v.floorHeight,
-          floors: v.floors, floorHeight: v.floorHeight, floorArea: v.floors * area([v.ring]),
+          floors: v.floors, floorHeight: v.floorHeight, floorArea: v.floors * floorArea(v),
         },
       })),
     }
@@ -79,7 +83,7 @@ export function analyse(input: Site, type: BuildingType, rules: ZoneRules): Anal
     plotArea: site.area,
     limits: {
       maxFloorArea, zoneFloorArea: rules.far.max * site.area,
-      cappedBy: accessCap(site, rules, type, maxFloorArea),
+      cappedBy,
       maxFootprint: footprint, minOpenSpace: site.area - footprint,
       minPlanted: rules.planted.shareOfOpenSpace * perFloorArea * maxFloorArea,
     },

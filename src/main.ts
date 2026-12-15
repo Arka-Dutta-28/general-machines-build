@@ -10,10 +10,11 @@ import {
   type GeoJSONStoreFeatures,
 } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
-import { area, localFrame, type LngLat, type XY } from './geo';
+import { plotArea, localFrame, type LngLat, type XY } from './geo';
 import { createScene, dispose } from './scene';
 import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, sideNearestRoad, useSnapshot } from './site';
 import { buildMassing } from './envelope';
+import { floorTable } from './floor-table.ts';
 import { zone } from './rules/zone';
 import type { Analysis, Check, CutKind, Design, Kind, LimitedBy } from './engine/index.ts';
 import type { BuildingType } from './rules/types.ts';
@@ -267,7 +268,7 @@ map.on('load', () => {
     const ring = plotRing();
     if (ring) {
       const local = ring.map(localFrame(ring[0]).toLocal);
-      $('plot-area').textContent = m2(area(local));
+      $('plot-area').textContent = m2(plotArea(local));
       $('plot-corners').textContent = String(ring.length);
       syncEdges(ring);
       const request: Request = {
@@ -312,8 +313,10 @@ map.on('load', () => {
     errors.hidden = true;
     out('max-gfa', m2(a.limits.maxFloorArea));
     out('env-height', h(a.envelope.height));
-    out('max-footprint', m2(a.limits.maxFootprint));
-    out('min-open', m2(a.limits.minOpenSpace));
+    // Rounded toward the safe side, so the two add up to the plot.
+    const footprint = Math.floor(a.limits.maxFootprint + 1e-6);
+    out('max-footprint', m2(footprint));
+    out('min-open', m2(a.plotArea - footprint));
     const cap = a.limits.cappedBy;
     out('gfa-cap', !cap ? '' :
       `The road caps the floor area. The zone ratio alone would allow ${m2(a.limits.zoneFloorArea)}, but a larger building needs ` +
@@ -392,8 +395,8 @@ map.on('load', () => {
     if (!l) return '';
     if (!l.floorsShort) return '<p class="hint">Uses all the floor area the zone allows, to the nearest whole floor.</p>';
     const value = l.value === undefined ? '' : `, ${unit(l.value, l.unit)}`;
-    return `<p class="hint">Stops at FAR ${far.toFixed(2)}: <strong>${esc(l.label)}</strong>${value} (${esc(l.clause)}). ` +
-      `FAR ${zone.far.max} would take ${l.floorsShort} more floor${l.floorsShort > 1 ? 's' : ''} at this shape.</p>`;
+    return `<p class="hint">Stops at FAR ${far.toFixed(2)}: <strong>${esc(l.label)}</strong>${value} (${esc(l.clause)}).` +
+      (l.byRoad ? '' : ` FAR ${zone.far.max} would take ${l.floorsShort} more floor${l.floorsShort > 1 ? 's' : ''} at this shape.`) + '</p>';
   }
 
   function designHtml(d: Design | null, a: Analysis): string {
@@ -419,6 +422,7 @@ map.on('load', () => {
         <dt>Parking</dt><dd>${d.parking.spaces} spaces, ${m2(d.parking.area)}</dd>
       </dl>
       ${limitHtml(d.limitedBy, d.gfa / a.plotArea)}
+      ${floorTable(d, a.plotArea, a.envelope.assumes.type)}
       <ul class="checks">${rows}</ul>${notices}`;
   }
 
