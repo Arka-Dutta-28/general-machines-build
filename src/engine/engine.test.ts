@@ -7,6 +7,7 @@ import { area, difference, distanceTo, edges, inset, inside, length, selfInterse
 import { buildingClasses, envelope, readSite, regionAt, roadHeightLimit, roadSetback, sideSetback, type Site } from './envelope.ts'
 import { checkDesign } from './concepts.ts'
 import { analyse, type Analysis } from './index.ts'
+import { soi31OfficeCases, soi31OfficePlot, soi31RoadEdge } from './fixtures/soi31.ts'
 
 /** The real zone, plus one banned use so that a failing checklist can be tested. */
 const RULES: ZoneRules = { ...zone, uses: { ...zone.uses, hotel: { allowed: false, source: 'test' } } }
@@ -200,6 +201,21 @@ test('office over 10,000 m² needs a 12 m road or a station (D19)', () => {
   assert.ok(run(8, true).height < 23)
   // Condos have no such condition.
   assert.ok(ok(analyse(makeSite(SQUARE, [{ edge: 0, width: 11 }]), 'condo', zone)).designs['tower-on-podium']!.gfa > 10_000)
+})
+
+test('Soi 31 office tower respects the cap and responds to either exception', () => {
+  for (const { width, nearStation, baselineTowerFloorArea, exceedsOfficeCap } of soi31OfficeCases) {
+    const result = ok(analyse({
+      plot: soi31OfficePlot,
+      roads: [{ edge: soi31RoadEdge, width }],
+      nearStation,
+    }, 'office', zone))
+    near(result.plotArea, 2_240, 1)
+    const tower = result.designs['tower-on-podium']
+    assert.ok(tower?.pass, JSON.stringify(tower?.checks.filter(check => !check.pass)))
+    assert.ok(tower.gfa >= baselineTowerFloorArea)
+    assert.equal(tower.gfa > 10_000, exceedsOfficeCap)
+  }
 })
 
 test('office open space, walkway, parking and EIA rows (D20 to D23)', () => {
