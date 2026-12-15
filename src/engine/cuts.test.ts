@@ -59,11 +59,11 @@ test('on a large plot the open space takes an even band inside the setbacks', ()
 
 test('the slope takes nothing when the building class stops below it', () => {
   // 11 m of frontage is too little for a high-rise (MR 33 cl.2), so the space stops under 23 m.
-  // The slope would start at 2 x (1.6 m + 16 m) = 35.2 m.
+  // Over 15 m it keeps 2 m from the road (BMA cl.55), so the slope would start at 2 x (2 m + 16 m) = 36 m.
   const a = run([[0, 0], [11, 0], [11, 40], [0, 40]], 16)
   assert.ok(a.envelope.height < 23)
   const height = cut(a, 'road-height')
-  near(height.value, 35.2, 1e-6)
+  near(height.value, 36, 1e-6)
   assert.equal(height.takes, 0)
   assert.equal(a.envelope.slope.coordinates.length, 0)
   // A high-rise's 6 m setbacks leave nothing of an 11 m plot, so the shape stops it, not the road.

@@ -314,6 +314,24 @@ test('road setback bands cover only the buildings MR 55 cl.41 and BMA cl.50 name
   assert.deepEqual([facts.height, facts.floors, facts.gfa <= 2000], [8, 2, true])
 })
 
+test('a building over 15 m keeps 2 m of clear space on the road side, inside the plot (BMA cl.55)', () => {
+  const at = (height: number, width: number) => roadSetback(zone, { type: 'condo', height, floors: 5, gfa: 900 }, width)
+  // 9.9 m and 12 m roads: the bands alone ask for 1.05 m and 1.2 m.
+  for (const [width, band] of [[9.9, 1.05], [12, 1.2]]) {
+    near(at(15, width).metres, band, 1e-9)
+    near(at(15.01, width).metres, 2, 1e-9)
+    assert.match(at(15.01, width).source, /cl\.55/)
+  }
+  near(at(22, 6).metres, 3, 1e-9) // A larger band still wins.
+
+  // The same on finished shapes: a 16 m building 1.5 m from a 12 m road fails, a 14 m one passes.
+  const site = local(makeSite(SQUARE, [{ edge: 0, width: 12 }]))
+  const row = (floorHeight: number, y: number) =>
+    checkDesign(site, zone, 'condo', [{ name: 'x', ring: [[10, y], [40, y], [40, y + 18], [10, y + 18]], base: 0, floorHeight, floors: 5 }])
+      .find((c) => c.id === 'road-setback-12')!.pass
+  assert.deepEqual([row(3.2, 1.5), row(3.2, 2), row(2.8, 1.5)], [false, true, true])
+})
+
 test('fire access and the rear walkway are listed as assumed, only for the buildings that need them', () => {
   const assumed = (type: 'condo' | 'office', width: number) =>
     Object.values(ok(analyse(makeSite(SQUARE, [{ edge: 0, width }]), type, zone)).designs).map((d) => {

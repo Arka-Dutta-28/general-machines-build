@@ -47,8 +47,10 @@ export const zone: ZoneRules = {
       { when, roadFrom: 20, metres: 2, source }, // At exactly 20 m both give 2 m.
     ]),
     { when: {}, roadUnder: 6, fromCentre: 3, source: `${MR55}, cl.41` }, // Every building.
-    // Clear space all round. It shows only where no band applies: the bands never give less than 1 m.
+    // Clear space all round. The text does not say the road may count toward it, so we keep it
+    // inside the plot (strict reading, Arka). Beside neighbours the window setback is always larger.
     { when: {}, metres: 1, source: `${BMA}, cl.55` },
+    { when: { heightOver: 15 }, metres: 2, source: `${BMA}, cl.55` },
   ],
   sideSetback: [ // D11
     { when: {}, metres: 2, source: `${MR55}, cl.50(1)` },
