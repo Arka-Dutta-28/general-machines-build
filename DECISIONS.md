@@ -76,7 +76,7 @@ The ASA copies are not the Royal Gazette itself. ASA is the professional body fo
 - The user picks which plot edge faces the road.
 
 ## D9. Setback from the road (BMA Ord. cl.50, S4, and MR 55 cl.41, S2: the same bands, different coverage, see D29)
-Applies to buildings over 2 storeys or over 8 m, and to large buildings:
+Applies to buildings over 2 storeys or over 8 m and to commercial buildings, offices included (MR 55 cl.41), and to large buildings (BMA cl.50 only; MR 55 cl.41 does not name them, corrected on Team's T16 note). Both apply, so the union binds:
 | Road right-of-way W | Setback |
 |---|---|
 | W < 10 m | 6 m from the road centreline, so (6 − W/2) m from the plot's road edge |
@@ -122,7 +122,7 @@ Engine rule for non-road edges, set by the design's total height H:
 - H ≤ 9 m: 2 m (MR 55 cl.50(1) and BMA cl.54 agree).
 - So the setback is a function of the design's height class, not of the height of each slice. The engine must choose the class first, then cut the envelope. Where a class change moves the setback (9 m, 23 m), the checklist names the threshold.
 - Our designs assume windows or balconies on every side, the normal case for condos. The solid-wall option (0.5 m, or on the boundary with consent) is not offered. The checklist names it as a way to gain floor area that an architect could pursue.
-- The 1 m and 2 m clear-space rules (cl.55) are always smaller than the window setbacks above, so they never bind for our designs. They still appear on the checklist.
+- The 1 m and 2 m clear-space rules (cl.55) are always smaller than the window setbacks above, so they never bind beside neighbours. On the road side they can bind, because the road bands can give less (Team, T16): the 1 m is in the engine for buildings no band covers, and the 2 m above 15 m is D34.
 
 ## D12. Open space: check all four rules, strictest binds. Arka.
 | Rule | Requirement | Base |
@@ -282,6 +282,18 @@ Engine rule for non-road edges, set by the design's total height H:
 - Outside: "This plot is outside zone ย.10-4; the rules shown are for ย.10." Partly inside: "This plot is only partly inside zone ย.10-4; the rules shown are for ย.10." The rules shown do not change.
 - Slivers under 1 m² are ignored either way. The trace is map-level accurate (road edges and canal banks are offsets from OSM centrelines), so a plot within a few metres of the line can be misjudged; `research/zone-y10-4.md` lists each offset.
 - Other Y.10 areas are not traced, so a plot in another ย.10 area is reported as outside ย.10-4. That is true, and the rules shown would still be the right ones.
+
+## D33. Editing the plot: four interaction calls. Course; recorded by the lead.
+- **The plot is locked unless "Edit corners" is on.** With no mode on there are no handles, and a drag pans the map. A stray drag while looking around cannot move the plot or a corner.
+- **A new plot opens in edit mode.** When the user closes a drawing, the corners are live at once ("Plot closed. Drag a corner…"), since adjusting just after drawing is the common case.
+- **Picking the road side is not an undo step.** Undo (and Ctrl/Cmd+Z) steps back through plot changes only: a drawing, a corner drag, an added or removed corner, a move. A road side the user picked is kept through an undo, so undoing a corner drag does not also lose the road choice.
+- **The first-visit guide shows once per browser.** It is remembered in `localStorage['gm-guide']`; "?" in the header opens it again. A reviewer on a fresh browser sees it; a returning user is not interrupted.
+
+## D34. Over 15 m, keep 2 m of clear space inside the plot on the road side (BMA cl.55, strict reading). Arka, on Team's question.
+- BMA cl.55 asks for clear space all round a building: at least 1 m, and at least 2 m when the building is over 15 m. The road-setback bands (D9) give only 1 to 2 m on a road 8 to 20 m wide, so a building of 15 to 23 m could stand closer than 2 m to the road boundary. Team found 7 of 385 passing designs on random plots that do.
+- **Question:** may the road itself count as the clear space, or must the 2 m lie inside the plot? **Arka: strict reading.** A building over 15 m keeps at least 2 m of clear space inside the plot on the road side too. The road setback is then max(road band, 2 m) above 15 m, and max(road band, 1 m) otherwise.
+- Lead's note: the clause speaks of space around the building on its own land, and the strict reading can only make the allowed space smaller. It costs at most 1 m on the road side for buildings of 15–23 m on 8–20 m roads.
+- Engine: not in yet. T17 (Team).
 
 ## Errors caught
 

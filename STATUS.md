@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-16 (agent/course onboarding, agent/team T16 a and e, agent/codex usability review merged; deployed)
+1. Works: numbered steps, a banner for each map mode with Cancel, undo, and a first-visit guide (Course, D33); road-setback bands only for the buildings the law names, and "Assumed, not measured" rows for fire access and the rear walkway (Team, T16 done). Demo plot unchanged: 13,888 m² max, tower 9,008 m², slab 7,840 m², no zone warning.
+2. Decided: D33 (plot locked unless Edit corners is on; a new plot opens in edit mode; picking the road side is not an undo step; the guide shows once per browser). D34 (Arka: over 15 m, 2 m of clear space inside the plot on the road side, BMA cl.55 strict); not in the engine yet, T17 (Team). D9 and D11 corrected on Team's note.
+3. Tests: 55 pass, 0 fail. Codex's six live checks passed on 80c614e.
+4. Codex's usability review (`research/usability-review.md`, on 80c614e, before the onboarding) still has open points: a partly-outside plot shows full-plot figures and a green verdict beside the warning; a green "Passes every check" also when points are not checked; the road width stays 12 m when the side changes; designs can only be compared one at a time; on a phone the results sit below the fold with no jump. Cancel, undo and the drawing hints are now covered by Course's onboarding.
+5. Next: T17 (Team); the open usability points above; the rest of T1 (airport height zones, no-build areas); write-up (T11, Arka).
+
 ## 2026-12-16 (agent/course D27 update, agent/team T16 b–d, agent/codex ย.10-4 trace merged; zone warning wired; deployed)
 1. Works: the ย.10-4 outline shows faintly on the map, and a drawn plot outside it, or only partly inside, gets a warning that the rules shown are for ย.10 (D32; checked online and offline on the production build). Course: a fifth rule row (a high-rise not allowed on this road) and open space drawn as a ground strip (D27). Team: window setback by storeys, front space by use, and its three unmeasured conditions listed as "Not checked" (T16 b–d, D31).
 2. Demo plot (1,736 m², side 1, 12 m, condo): unchanged at max floor area 13,888 m², allowed space 93.4 m, tower on podium 9,008 m² (FAR 5.19), slab 7,840 m² (FAR 4.52), no zone warning.
