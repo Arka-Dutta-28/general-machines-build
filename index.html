@@ -25,13 +25,49 @@
       </section>
 
       <section>
-        <h2>Zone</h2>
+        <h2>Road and building</h2>
+        <label class="field">Side facing the road
+          <select id="road-edge"></select>
+        </label>
+        <label class="field">Road right-of-way, m
+          <input id="road-width" type="number" min="1" max="100" step="0.5" value="12" />
+        </label>
+        <p class="hint">Full public right-of-way, boundary to boundary. 12 m is a guess for a Bangkok soi; check the land office record.</p>
+        <label class="field">Building type
+          <select id="building-type">
+            <option value="condo">Condominium</option>
+            <option value="office">Office (not researched)</option>
+            <option value="hotel">Hotel (not researched)</option>
+          </select>
+        </label>
+      </section>
+
+      <section>
+        <h2>What the rules allow</h2>
         <dl>
           <dt>Zone</dt>
           <dd id="zone-name">–</dd>
-          <dt>Height limit</dt>
-          <dd id="zone-height">–</dd>
+          <dt>Max floor area</dt>
+          <dd id="max-gfa">–</dd>
+          <dt>Allowed space, tallest</dt>
+          <dd id="env-height">–</dd>
+          <dt>Max footprint</dt>
+          <dd id="max-footprint">–</dd>
+          <dt>Min open space</dt>
+          <dd id="min-open">–</dd>
         </dl>
+        <p id="env-class" class="hint"></p>
+        <p id="errors" class="errors" hidden></p>
+      </section>
+
+      <section>
+        <h2>Show</h2>
+        <div id="views" class="views" role="radiogroup">
+          <label><input type="radio" name="view" value="envelope" checked /> Allowed space</label>
+          <label><input type="radio" name="view" value="tower-on-podium" /> Tower on podium</label>
+          <label><input type="radio" name="view" value="slab" /> Slab</label>
+        </div>
+        <div id="design"></div>
       </section>
     </aside>
     <script type="module" src="/src/main.ts"></script>

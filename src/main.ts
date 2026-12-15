@@ -14,8 +14,20 @@ import type { Object3D } from 'three';
 import { area, localFrame, type LngLat } from './geo';
 import { createScene, dispose } from './scene';
 import { addBuildings, hideBuildingsOn } from './site';
-import { buildEnvelope } from './envelope';
+import { buildMassing } from './envelope';
 import { zone } from './rules/zone';
+import type { Analysis, Check, Design, Kind } from './engine/index.ts';
+import type { BuildingType } from './rules/types.ts';
+import type { Request } from './engine.worker.ts';
+
+type Result = Analysis | { errors: string[] };
+type View = 'envelope' | Kind;
+
+const m = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString('en-US')} m`;
+const m2 = (n: number) => `${Math.round(n).toLocaleString('en-US')} m²`;
+const unit = (n: number, u: Check['unit']) =>
+  u === 'm²' ? m2(n) : u === 'm' ? m(n) : u === 'x' ? `${n.toFixed(2)}` : `${n.toFixed(1)} %`;
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // shortcut: demo plot off Sukhumvit Soi 12, not yet checked against the zone map; move it once the zone is picked.
 const DEMO_PLOT: LngLat[] = [
@@ -89,30 +101,141 @@ map.on('load', () => {
 
   let plotId: string | number | undefined;
   let mass: Object3D | undefined;
+  let last: { ring: LngLat[]; result: Result } | undefined;
 
   const plotRing = (): LngLat[] | null => {
     const f = plotId === undefined ? undefined : draw.getSnapshotFeature(plotId);
     return f?.geometry.type === 'Polygon' ? (f.geometry.coordinates[0].slice(0, -1) as LngLat[]) : null;
   };
 
-  // Runs on every edit, including each frame of a drag, so keep it cheap.
+  // The side marked as facing the road, drawn on the map.
+  map.addSource('road-edge', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({
+    id: 'road-edge', type: 'line', source: 'road-edge',
+    paint: { 'line-color': '#e8590c', 'line-width': 6, 'line-opacity': 0.9 },
+  });
+
+  const edgeSelect = $('road-edge') as HTMLSelectElement;
+  const widthInput = $('road-width') as HTMLInputElement;
+  const typeSelect = $('building-type') as HTMLSelectElement;
+  const view = (): View => (document.querySelector('input[name=view]:checked') as HTMLInputElement).value as View;
+
+  // Latest request wins: a drag sends many, and only the newest answer is drawn.
+  const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
+  let seq = 0;
+  const pending = new globalThis.Map<number, LngLat[]>();
+  worker.onmessage = ({ data }: MessageEvent<{ id: number; result: Result }>) => {
+    const ring = pending.get(data.id);
+    for (const k of pending.keys()) if (k <= data.id) pending.delete(k);
+    if (data.id !== seq || !ring) return;
+    last = { ring, result: data.result };
+    render();
+  };
+
+  function syncEdges(ring: LngLat[]) {
+    const { toLocal } = localFrame(ring[0]);
+    const local = ring.map(toLocal);
+    const keep = Math.min(Number(edgeSelect.value) || 0, ring.length - 1);
+    edgeSelect.innerHTML = local
+      .map((a, i) => {
+        const b = local[(i + 1) % local.length];
+        return `<option value="${i}">Side ${i + 1}, ${m(Math.hypot(b[0] - a[0], b[1] - a[1]))}</option>`;
+      })
+      .join('');
+    edgeSelect.value = String(keep);
+    (map.getSource('road-edge') as import('maplibre-gl').GeoJSONSource).setData({
+      type: 'Feature', properties: {},
+      geometry: { type: 'LineString', coordinates: [ring[keep], ring[(keep + 1) % ring.length]] },
+    });
+  }
+
+  // Runs on every edit, including each frame of a drag, so it only measures and posts to the worker.
   function update() {
     const ring = plotRing();
-    if (mass) three.scene.remove(mass), dispose(mass), (mass = undefined);
     if (ring) {
-      const { toLocal } = localFrame(ring[0]);
-      const local = ring.map(toLocal);
-      three.setOrigin(ring[0]);
-      mass = buildEnvelope(local);
-      three.scene.add(mass);
-      $('plot-area').textContent = `${Math.round(area(local)).toLocaleString('en-US')} m²`;
+      const local = ring.map(localFrame(ring[0]).toLocal);
+      $('plot-area').textContent = m2(area(local));
       $('plot-corners').textContent = String(ring.length);
+      syncEdges(ring);
+      const req: Request = {
+        id: ++seq,
+        site: {
+          plot: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
+          roads: [{ edge: Number(edgeSelect.value), width: Number(widthInput.value) }],
+        },
+        type: typeSelect.value as BuildingType,
+      };
+      pending.set(req.id, ring);
+      worker.postMessage(req);
     } else {
+      seq++;
+      last = undefined;
       $('plot-area').textContent = '–';
       $('plot-corners').textContent = '–';
+      edgeSelect.innerHTML = '';
+      (map.getSource('road-edge') as import('maplibre-gl').GeoJSONSource).setData({ type: 'FeatureCollection', features: [] });
+      render();
     }
+  }
+
+  function render() {
+    if (mass) three.scene.remove(mass), dispose(mass), (mass = undefined);
+    const errors = $('errors');
+    const out = (id: string, text: string) => ($(id).textContent = text);
+    if (!last || 'errors' in last.result) {
+      for (const id of ['max-gfa', 'env-height', 'max-footprint', 'min-open']) out(id, '–');
+      out('env-class', '');
+      errors.hidden = !last;
+      errors.textContent = last && 'errors' in last.result ? last.result.errors.join(' ') : '';
+      $('design').innerHTML = '';
+      three.repaint();
+      return;
+    }
+    const a = last.result;
+    errors.hidden = true;
+    out('max-gfa', m2(a.limits.maxFloorArea));
+    out('env-height', m(a.envelope.height));
+    out('max-footprint', m2(a.limits.maxFootprint));
+    out('min-open', m2(a.limits.minOpenSpace));
+    const f = a.envelope.assumes;
+    out('env-class',
+      `Setbacks assume a building ${Number.isFinite(f.height) ? `up to ${m(f.height)} tall` : 'of any height'} with up to ${m2(f.gfa)} of floor area. ` +
+      'A taller or larger building falls into a stricter class (high-rise from 23 m, extra-large from 10,000 m²).');
+
+    three.setOrigin(last.ring[0]);
+    mass = buildMassing(a, view(), localFrame(last.ring[0]).toLocal);
+    three.scene.add(mass);
+    $('design').innerHTML = view() === 'envelope' ? '' : designHtml(a.designs[view() as Kind], a);
     three.repaint();
   }
+
+  function designHtml(d: Design | null, a: Analysis): string {
+    if (!d) return '<p class="verdict fail">No design of this kind fits this plot.</p>';
+    const failed = d.checks.filter((c) => !c.pass).length;
+    const rows = d.checks.map((c) => {
+      const vs = c.actual === undefined ? '' :
+        ` ${unit(c.actual, c.unit)} ${c.compare === '<=' ? '≤' : '≥'} ${unit(c.limit!, c.unit)}`;
+      return `<li class="${c.pass ? 'pass' : 'fail'}"><span class="mark">${c.pass ? 'Pass' : 'Fail'}</span>` +
+        `${esc(c.label)}${vs}<span class="src">${esc(c.source)}</span></li>`;
+    }).join('');
+    const notices = d.notices.map((n) => `<p class="hint">${esc(n.text)} <em>${esc(n.source)}</em></p>`).join('');
+    return `
+      <p class="verdict ${d.pass ? 'pass' : 'fail'}">${d.pass ? 'Passes every check' : `${failed} check${failed > 1 ? 's' : ''} failed`}</p>
+      <dl class="summary">
+        <dt>Height</dt><dd>${m(d.height)}</dd>
+        <dt>Floor area</dt><dd>${m2(d.gfa)}</dd>
+        <dt>Floor area ratio</dt><dd>${(d.gfa / a.plotArea).toFixed(2)} of ${zone.far.max}</dd>
+        <dt>Footprint</dt><dd>${m2(d.footprint)}</dd>
+        <dt>Open space</dt><dd>${m2(a.plotArea - d.footprint)}</dd>
+        <dt>Parking</dt><dd>${d.parking.spaces} spaces, ${m2(d.parking.area)}</dd>
+      </dl>
+      <ul class="checks">${rows}</ul>${notices}`;
+  }
+
+  edgeSelect.addEventListener('change', update);
+  widthInput.addEventListener('input', update);
+  typeSelect.addEventListener('change', update);
+  $('views').addEventListener('change', render);
 
   function selectPlot(id: string | number) {
     plotId = id;
@@ -155,5 +278,4 @@ map.on('load', () => {
   selectPlot(id);
 
   $('zone-name').textContent = zone.name;
-  $('zone-height').textContent = `${zone.maxHeightM} m`;
 });

@@ -109,3 +109,73 @@ button:hover {
     max-height: 40%;
   }
 }
+
+.field {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+select,
+input[type='number'] {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.views {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.errors {
+  margin: 10px 0 0;
+  color: #b42318;
+  font-size: 13px;
+}
+
+.summary {
+  margin-top: 12px;
+}
+
+.checks {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.checks li {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.checks .mark {
+  display: inline-block;
+  width: 3.2em;
+  font-weight: 600;
+}
+
+.checks .pass .mark { color: #1a7f37; }
+.checks .fail .mark { color: #b42318; }
+
+.checks .src {
+  display: block;
+  margin-left: 3.2em;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.verdict {
+  margin: 12px 0 0;
+  font-weight: 600;
+}
+
+.verdict.fail { color: #b42318; }
+.verdict.pass { color: #1a7f37; }
