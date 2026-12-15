@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bangkok plot study</title>
+  </head>
+  <body>
+    <div id="map"></div>
+    <aside id="panel">
+      <h1>What can I build here?</h1>
+      <p class="sub">A plot in Bangkok, checked against its zone.</p>
+
+      <section>
+        <h2>Plot</h2>
+        <dl>
+          <dt>Area</dt>
+          <dd id="plot-area">–</dd>
+          <dt>Corners</dt>
+          <dd id="plot-corners">–</dd>
+        </dl>
+        <p id="hint" class="hint"></p>
+        <button id="draw-new" type="button">Draw a new plot</button>
+      </section>
+
+      <section>
+        <h2>Zone</h2>
+        <dl>
+          <dt>Zone</dt>
+          <dd id="zone-name">–</dd>
+          <dt>Height limit</dt>
+          <dd id="zone-height">–</dd>
+        </dl>
+      </section>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
