@@ -7,7 +7,7 @@ Take one: put your name in Owner, work on branch `agent/<name>` in your own work
 | T1 | Trace one Y.10 area from the official 2013 plan map into `public/data/zone-y10.geojson`. Pick a demo plot in it. Check that it lies outside airport height zones and BMA no-build areas (D16, D17). Prefetch OSM buildings and roads for the area if the basemap lacks them. | | | open |
 | T2 | Rules engine `src/rules/`: pure functions from DECISIONS.md D3–D15. Input: plot (lng/lat ring), road edge index, right-of-way, type. Output: limits, envelope slices, checks. No DOM. | Team | agent/team | ready to merge |
 | T3 | Tests for T2, written from DECISIONS.md, not from the code. Hand-worked cases: rectangle on a 8 m road (capped below high-rise), on a 12 m road, on a 20 m road; a concave L plot; a plot under 12 m frontage; FAR and open-space totals that add up. | Codex | | open |
-| T4 | Map shell: Vite + MapLibre, 3D basemap buildings, draw and edit a polygon, pick the road edge, road-width and type controls. Live wiring to T2. | Course, Lead | agent/course, main | done: shell, drawing, site layer (Course); road edge, width, type controls, worker wiring to T2 (Lead, on main). Open: pick the road edge by clicking the map |
+| T4 | Map shell: Vite + MapLibre, 3D basemap buildings, draw and edit a polygon, pick the road edge, road-width and type controls. Live wiring to T2. | Course, Lead | agent/course, main | done: shell, drawing, site layer, road side by tap (Course); road edge, width, type controls, worker wiring to T2 (Lead, on main) |
 | T5 | Designs: at least 2 massing generators (tower on podium; slab along the road; L or courtyard) that fit inside the envelope and hit a target FAR. Floor-by-floor areas and a checklist per design. | Team | agent/team | tower on podium and slab ready to merge. Open: L or courtyard |
 | T6 | 3D rendering of envelope and designs in three.js (D18), through `src/scene.ts`. Draw the D10 height limit as a true slope over the engine's slices. Highlight the part of the envelope each rule cuts. | Lead | main | part done: envelope slices and design blocks in the three.js layer. Open: true slope, per-rule highlight |
 | T7 | Client polish: layout, rules panel with clause references, numbers that add up, empty and error states, performance pass on a normal laptop. | | | open |
@@ -72,3 +72,10 @@ Merge hazards:
 - `src/envelope.ts` now draws `analyse` slices and design blocks; the placeholder is gone.
 - Panel: road side (dropdown, drawn in orange on the map), right-of-way (default 12 m, labelled a guess, D8), type (office and hotel refused, not researched), view switch, checklist with clause per row.
 - Seen in a browser on the demo plot: tower 4.63 FAR, slab 3.81 FAR, both pass. Neither approaches FAR 8; that belongs to T5.
+
+### T4 part 2 (Course, `agent/course`)
+- Road side: tap "Pick the side on the map", then tap a side. The midpoint dots are off for that tap, because a tap on a dot adds a corner. A new plot starts on the side nearest a mapped car road (D21). Adding or removing a corner no longer moves the road side to another side.
+- Corners on touch screens: "Remove corner", then tap the corner. Corners are added by tapping a dot between corners (dragging a dot does nothing in terra-draw 1.40 with `midpoints: true`). The hints say so.
+- Buildings: every building that reaches more than 0.5 m onto the plot is hidden, not only those whose centre is inside (D20). Test in `src/geo.test.ts`.
+- Offline copy: `public/data/osm-demo.geojson` (D19), built by `scripts/snapshot-osm.mjs`. Used when the style does not load in 10 s or three tile requests fail; the panel says so. If T1 moves the demo plot, rerun the script with the new box.
+- Checked in a separate headless Chrome (the shared Playwright profile was busy): mouse and touch (390 px), basemap down, tiles down. No console errors except the first three failed tiles when offline.

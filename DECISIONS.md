@@ -160,6 +160,21 @@ Engine rule for non-road edges, set by the design's total height H:
 - The engine does not change. It still returns the envelope as slices, each under the plane, and the floor areas come from those slices. three.js draws the plane itself as a slope above them.
 - Cost: two renderers on one canvas. `src/scene.ts` multiplies the camera matrix in float64 in JavaScript. On the GPU, float32 map coordinates would make the meshes jitter by metres.
 
+## D19. Site data: OpenFreeMap tiles, with an offline OSM copy of the demo area. Course; the offline copy on Arka's request.
+- Neighbouring buildings and roads come from the OpenFreeMap vector tiles (OSM data, OpenMapTiles schema). Height is the tiles' `render_height`: the OSM `height` tag, else levels × 3.66 m, else 5 m.
+- Live Overpass queries were dropped. On 16 Dec the main server answered 502 "at capacity", one mirror was broken and the third took 25 s.
+- Fallback: `public/data/osm-demo.geojson`, 1,135 buildings and 542 car roads in a 1.3 × 1.1 km box round the demo plot, fetched once from Overpass by `scripts/snapshot-osm.mjs` with the same height rule. 66 KB gzipped. If the style does not load within 10 s, or three tile requests fail, the map switches to it and says so in the panel.
+- Limit: outside that box the fallback shows no buildings. 596 of the 1,135 buildings have no height or levels in OSM and stand at the 5 m default, in the tiles too.
+
+## D20. Buildings on the plot are hidden: any building that overlaps it by more than a 0.5 m edge strip. Arka; the 0.5 m strip is Course's.
+- The plot is assumed to be cleared. A building that reaches more than 0.5 m inside the plot line is hidden, wherever its centre is.
+- Why 0.5 m: the tiles store positions on a grid of 0.58 m at Bangkok (zoom 14), so a neighbour's wall drawn on the plot line can land up to 0.3 m inside it. Without the strip, neighbours would vanish.
+
+## D21. The road side starts as the side nearest a mapped road, and the user can change it. Course.
+- For a new plot, the side whose midpoint is nearest a car road in the tiles (within 60 m) is preselected, and the panel says it is a guess. The user changes it in the list or by tapping the side on the map.
+- When a corner is added or removed, the sides renumber. The road side then follows its position (the side nearest the old midpoint), not its number.
+- The right-of-way stays a user input (D8). OSM almost never records it in Bangkok.
+
 ## Errors in AI summaries, caught by reading the primary text
 - MR 33 cl.2: a search summary said 10 m of right-of-way for buildings > 30,000 m². The primary text says 18 m (D7).
 - MR 55: a search summary called the clause numbers 44 and 45 "inconsistent". Cl.44 is the general rule and cl.45 is the two-road case (D10).
