@@ -166,9 +166,12 @@ Engine rule for non-road edges, set by the design's total height H:
 - The plan's "commercial use" caps (cl.17(9)) do not apply to offices, because cl.4 excludes offices from "การประกอบพาณิชยกรรม".
 - FAR 8, OSR 4% and the 50% planted share (D3) apply to the zone, not to the use, so they are unchanged.
 - Open questions, settled by Arka on 2026-12-16 (each was a proposed reading):
-  - **What counts as operating area?** Cl.4 defines it as the area used for the business, including areas in continuous use for it, inside or outside the building. **Arka:** the office building's whole floor area, parking included. The page labels this count **an approximation of operating area** (Codex's check). This is the conservative reading: if it is wrong, it trips the 10,000 m² condition too early, never too late.
+  - **What counts as operating area?** Cl.4 defines it as the area used for the business, including areas in continuous use for it, inside or outside the building. **Arka:** the office building's whole floor area, parking included. The page labels this count **an approximation of operating area** (Codex's check). For a building with no outdoor business area this reading is conservative: it trips the 10,000 m² condition too early, never too late. See the first known limit below.
   - **Must the road appear in the plan's road list?** Cl.36 opens "where located on a public road as listed with the land-use map". **Arka:** any public road that meets the widths qualifies, and the checklist adds a row saying "check the road is in the plan's road list". The list is in an annex we have not read.
   - **Where do station locations come from?** No station data exists in the tool yet. **Arka:** a user tick box for version 1, labelled "assumed". Later, BTS and MRT platform outlines from OSM (railway=platform), shipped as a static file (T1).
+- **Known limits** (Codex's independent check, `research/codex-office-check.md`, 2026-12-16):
+  - **Outdoor operating area is not counted.** Cl.4 counts areas used for the business outside the building too, such as an outdoor display or service yard. The tool counts building floor area plus parking only, so a plot with a large outdoor business area can pass the 10,000 m² condition when it should not. The page's "approximation" label covers this; the user must add outdoor areas themselves.
+  - **A 12 m width is not the whole of cl.36(2).** The tool checks the right-of-way and the 12 m plot side only. It does not check that the road runs through to another public road, that the other end is at least 8 m, or the 200 m band; the October 2013 Gazette corrigendum also admits roads that meet cl.36(1)–(4) without being in the map's road list. All of these need a survey or the land office record.
 
 ## D20. Office open space (non-residential rules)
 | Rule | Requirement | Source |
@@ -194,6 +197,7 @@ Engine rule for non-road edges, set by the design's total height H:
 - **Trigger:** cl.83(6) requires office parking only when the office rooms total at least 300 m². Below that, the office rate does not apply. The large-building rate still applies if the building is large (D6). Above it: **1 space per 60 m²** (cl.84(6)). The area counts the office rooms and leaves out toilets, lifts, vaults and unoccupied document stores (cl.83, last paragraph).
 - A large building needs 1 per 120 m² (cl.84(16)). The engine computes every count that applies and takes the largest (cl.84(16), cl.85). Above 300 m² of office, 1 per 60 m² always wins.
 - **Arka:** apply 1 per 60 m² to the gross office floor area, excluding parking, at 30 m² per space (D14). We do not subtract toilets or lifts, so the count runs a little high. That is conservative.
+- **Known limit** (Codex's check, `research/codex-office-check.md`): cl.84(16) compares 1 per 120 m² with the **sum** of the use-based counts for every use in the building (cl.85). The engine takes the largest single count. For an office-only building the two agree, since there is one use. A mixed-use building (office over shops, say) would need the sum, and version 1 does not model mixed use (D16).
 
 ## D23. Office EIA: an information row
 - An office needs an Environmental Impact Assessment when the building is **high-rise (≥ 23 m) or extra-large (≥ 10,000 m²)** *and* the office use fills **the whole building, or at least 10,000 m²** of it.
