@@ -266,6 +266,7 @@ map.on('load', () => {
     if (!last || 'errors' in last.result) {
       for (const id of ['max-gfa', 'env-height', 'max-footprint', 'min-open']) out(id, '–');
       out('env-class', '');
+      out('gfa-cap', '');
       errors.hidden = !last;
       errors.textContent = last && 'errors' in last.result ? last.result.errors.join(' ') : '';
       $('design').innerHTML = '';
@@ -278,6 +279,11 @@ map.on('load', () => {
     out('env-height', h(a.envelope.height));
     out('max-footprint', m2(a.limits.maxFootprint));
     out('min-open', m2(a.limits.minOpenSpace));
+    const cap = a.limits.cappedBy;
+    out('gfa-cap', !cap ? '' :
+      `The road caps the floor area. The zone ratio alone would allow ${m2(a.limits.zoneFloorArea)}, but a larger building needs ` +
+      `${m(cap.minFrontage)} of frontage on a road at least ${m(cap.minRoadWidth)} wide` +
+      `${cap.orStationWithin ? `, or a station within ${m(cap.orStationWithin)}` : ''} (${cap.source}).`);
     const f = a.envelope.assumes;
     out('env-class',
       `Setbacks assume a building ${Number.isFinite(f.height) ? `up to ${h(f.height)} tall` : 'of any height'} with up to ${m2(f.gfa)} of floor area. ` +

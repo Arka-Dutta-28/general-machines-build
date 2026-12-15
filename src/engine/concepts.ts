@@ -13,16 +13,23 @@ export type Kind = 'tower-on-podium' | 'slab'
 /** Design choices, not law. They shape the concepts and never decide a pass or a fail. */
 export const DESIGN = {
   floorHeight: { condo: 3.2, office: 4, hotel: 3.5 } satisfies Record<BuildingType, number>,
-  podium: { floorHeight: 3.5, maxFloors: 6, shareOfFloorArea: 0.3 },
-  /** Height / plate depth. Above about 8 a tower needs special structure. */
-  slenderness: 8,
+  podium: { floorHeight: 3.5, minFloors: 2, maxFloors: 6, shareOfFloorArea: 0.3 },
+  /**
+   * Height / narrowest side. The search tries shapes up to 4 first, and goes slimmer only for
+   * more floor area. Above about 8 a tower needs special structure.
+   */
+  slenderness: [4, 8],
+  /** Designs within 3 % of each other count as the same floor area, so the wider and lower one wins. */
+  sameFloorArea: 1.03,
   /** Towers may share a podium. A slab stands alone, because version 1 allows one building per plot (D16). */
   maxBlocks: { 'tower-on-podium': 3, slab: 1 } satisfies Record<Kind, number>,
   towerGap: 12,
   /** One car space with its share of the aisle (D14). */
   parkingArea: 30,
   plates: {
-    'tower-on-podium': [[32, 32], [28, 28], [24, 24], [20, 20], [16, 16], [12, 12], [9, 9]],
+    'tower-on-podium': [
+      [32, 32], [36, 24], [28, 28], [32, 20], [24, 24], [32, 16], [20, 20], [24, 16], [16, 16], [24, 12], [12, 12], [9, 9],
+    ],
     slab: [18, 14, 10].flatMap((d) => [72, 60, 48, 36, 28, 20].filter((l) => l >= 1.9 * d).map((l) => [l, d])),
   } satisfies Record<Kind, number[][]>,
 }
@@ -202,9 +209,12 @@ function limitedBy(site: LocalSite, rules: ZoneRules, type: BuildingType, volume
   const rank = (c: Check) => (order.findIndex((id) => c.id.startsWith(id)) + order.length + 1) % (order.length + 1)
   const rule = failed(1).sort((a, b) => rank(a) - rank(b))[0]
   return rule
-    ? { label: rule.label, clause: rule.source, value: rule.limit, unit: rule.unit, isRule: true, floorsShort, broken }
+    ? { ...named(rule), floorsShort, broken }
     : { label: 'Our own limits on the shape, such as how slim a building may be', clause: 'Design choice, not law', isRule: false, floorsShort, broken }
 }
+
+const isAccess = (c: Check) => /^(road-width|frontage)/.test(c.id)
+const named = (c: Check) => ({ label: c.label, clause: c.source, value: c.limit, unit: c.unit, isRule: true })
 
 function finish(site: LocalSite, rules: ZoneRules, kind: Kind, type: BuildingType, volumes: Volume[]): Concept {
   const levels = new Map<number, number>()
@@ -271,11 +281,17 @@ function massing(site: LocalSite, rules: ZoneRules, kind: Kind, cls: Facts, angl
   const fh = DESIGN.floorHeight[cls.type]
   let podium: Volume | null = null
   if (kind === 'tower-on-podium') {
-    const { floorHeight, maxFloors, shareOfFloorArea } = DESIGN.podium
+    const { floorHeight, minFloors, maxFloors, shareOfFloorArea } = DESIGN.podium
     const target = shareOfFloorArea * cls.gfa
-    const ground = Math.min(mostGround, target, area(region(floorHeight)))
-    for (let floors = Math.max(1, Math.min(maxFloors, Math.floor(target / ground))); floors && !podium; floors--) {
-      const ring = podiumRing((extra) => regionAt(site, rules, cls, floors * floorHeight, extra), Math.min(mostGround, target / floors))
+    const widest = Math.min(mostGround, target, area(region(floorHeight)))
+    for (let floors = Math.max(minFloors, Math.min(maxFloors, Math.floor(target / widest))); floors && !podium; floors--) {
+      const ground = Math.min(mostGround, target / floors)
+      const z = floors * floorHeight
+      const even = podiumRing((extra) => regionAt(site, rules, cls, z, extra), ground)
+      // Pulled in evenly, a podium on a big plot drifts too far from the road for the front space
+      // rule. Then keep its front on the road and pull in only the other sides.
+      const meets = even && (frontSpace(site, rules, even, Infinity, Infinity)?.pass ?? true)
+      const ring = meets ? even : podiumRing((extra) => regionAt(site, rules, cls, z, extra, 0), ground) ?? even
       if (ring && area([ring]) > 60) podium = { name: 'Podium', ring, base: 0, floorHeight, floors }
     }
     if (!podium) return null
@@ -283,51 +299,59 @@ function massing(site: LocalSite, rules: ZoneRules, kind: Kind, cls: Facts, angl
   const base = podium ? topOf(podium) : 0
   const used = podium ? podium.floors * area([podium.ring]) : 0
 
-  const tallest = new Map<number[], number>()
-  let best: Volume[] | null = null
+  const found: { gfa: number; volumes: Volume[] }[] = []
   let bestGfa = beat
-  for (let count = 1; count <= DESIGN.maxBlocks[kind]; count++)
-    for (const plate of DESIGN.plates[kind]) {
-      const perFloor = count * plate[0] * plate[1]
-      if (!podium && perFloor > mostGround) continue
-      const ceiling = Math.min(cls.height, DESIGN.slenderness * plate[1])
-      let hi = Math.min(Math.floor((cls.gfa - used) / perFloor + 1e-9), Math.floor((ceiling - base) / fh + 1e-9), tallest.get(plate) ?? Infinity)
-      if (hi < 2 || used + hi * perFloor <= bestGfa * 1.01) continue
-      const at = (floors: number) => {
-        const r = region(base + floors * fh)
-        const free = podium ? intersection(r, [podium.ring]) : r
-        for (const angle of angles) {
-          const rings = pack(free, count, plate[0], plate[1], angle, DESIGN.towerGap)
-          if (rings && (podium || (frontSpace(site, rules, rings[0], floors, floors * fh)?.pass ?? true))) return rings
+  search: for (const slimmest of DESIGN.slenderness) {
+    // A slimmer shape, or a lower class, has to bring clearly more floor area than what we have.
+    const clearlyMore = bestGfa * DESIGN.sameFloorArea
+    const tallest = new Map<number[], number>()
+    for (let count = 1; count <= DESIGN.maxBlocks[kind]; count++)
+      for (const plate of DESIGN.plates[kind]) {
+        const perFloor = count * plate[0] * plate[1]
+        if (!podium && perFloor > mostGround) continue
+        const ceiling = Math.min(cls.height, slimmest * plate[1])
+        let hi = Math.min(Math.floor((cls.gfa - used) / perFloor + 1e-9), Math.floor((ceiling - base) / fh + 1e-9), tallest.get(plate) ?? Infinity)
+        if (hi < 2 || used + hi * perFloor <= Math.max(bestGfa, clearlyMore)) continue
+        const at = (floors: number) => {
+          const r = region(base + floors * fh)
+          const free = podium ? intersection(r, [podium.ring]) : r
+          for (const angle of angles) {
+            const rings = pack(free, count, plate[0], plate[1], angle, DESIGN.towerGap)
+            if (rings && (podium || (frontSpace(site, rules, rings[0], floors, floors * fh)?.pass ?? true))) return rings
+          }
+          return null
         }
-        return null
-      }
-      // Try the most floors first, then the fewest that would still beat the best so far.
-      // Most layouts fail the second test, so few reach the search between the two.
-      const need = Math.max(2, Math.floor((bestGfa * 1.01 - used) / perFloor) + 1)
-      let [lo, blocks] = [hi, at(hi)]
-      if (!blocks) {
-        lo = need
-        hi--
-        blocks = lo <= hi ? at(lo) : null
-        if (blocks) while (lo < hi) {
-          const mid = Math.ceil((lo + hi) / 2)
-          const b = at(mid)
-          if (b) [lo, blocks] = [mid, b]
-          else hi = mid - 1
+        // Try the most floors first, then the fewest that would still beat the best so far.
+        // Most layouts fail the second test, so few reach the search between the two.
+        const need = Math.max(2, Math.floor((Math.max(bestGfa, clearlyMore) - used) / perFloor) + 1)
+        let [lo, blocks] = [hi, at(hi)]
+        if (!blocks) {
+          lo = need
+          hi--
+          blocks = lo <= hi ? at(lo) : null
+          if (blocks) while (lo < hi) {
+            const mid = Math.ceil((lo + hi) / 2)
+            const b = at(mid)
+            if (b) [lo, blocks] = [mid, b]
+            else hi = mid - 1
+          }
+          // More blocks never fit where fewer did not.
+          tallest.set(plate, blocks ? lo : need - 1)
         }
-        // More blocks never fit where fewer did not.
-        tallest.set(plate, blocks ? lo : need - 1)
+        const gfa = used + lo * perFloor
+        if (!blocks || gfa <= Math.max(bestGfa, clearlyMore)) continue
+        bestGfa = gfa
+        const name = kind === 'slab' ? 'Slab' : 'Tower'
+        const volumes = blocks.map((ring, i) => ({ name: count > 1 ? `${name} ${i + 1}` : name, ring, base, floorHeight: fh, floors: lo }))
+        found.push({ gfa, volumes: podium ? [podium, ...volumes] : volumes })
+        if (gfa > 0.97 * cls.gfa) break search
       }
-      const gfa = used + lo * perFloor
-      if (!blocks || gfa <= bestGfa * 1.01) continue
-      bestGfa = gfa
-      const name = kind === 'slab' ? 'Slab' : 'Tower'
-      best = blocks.map((ring, i) => ({ name: count > 1 ? `${name} ${i + 1}` : name, ring, base, floorHeight: fh, floors: lo }))
-      if (podium) best.unshift(podium)
-      if (gfa > 0.97 * cls.gfa) return best
-    }
-  return best
+  }
+  // Of the designs with about the same floor area, the lowest one wins.
+  const height = (v: Volume[]) => Math.max(...v.map(topOf))
+  const [lowest] = found.filter((d) => d.gfa * DESIGN.sameFloorArea >= bestGfa)
+    .sort((a, b) => height(a.volumes) - height(b.volumes))
+  return lowest?.volumes ?? null
 }
 
 /**
@@ -343,16 +367,25 @@ export function concept(site: LocalSite, rules: ZoneRules, kind: Kind, type: Bui
     .slice(0, 3)
     .flatMap((a) => (kind === 'slab' ? [a, a + Math.PI / 2] : [a]))
 
-  const failures = (c: Concept) => c.checks.filter((k) => !k.pass).length
+  // A building too big for its road is the worst miss, because no redesign can fix it.
+  const failures = (c: Concept) => c.checks.filter((k) => !k.pass).reduce((n, k) => n + (isAccess(k) ? 100 : 1), 0)
   let pass: Concept | null = null
   let fail: Concept | null = null
+  // Designs that would pass on a better road. Bigger than the final one, they show that the road is the cap.
+  const needRoad: Concept[] = []
   for (const cls of buildingClasses(site, rules, type).sort((a, b) => b.gfa - a.gfa || b.height - a.height)) {
     if (pass && cls.gfa <= pass.gfa) break
     const volumes = massing(site, rules, kind, cls, angles, pass?.gfa ?? 0)
     if (!volumes) continue
     const c = finish(site, rules, kind, type, volumes)
     if (c.pass) pass = c
-    else if (!fail || failures(c) < failures(fail)) fail = c
+    else {
+      if (c.checks.every((k) => k.pass || isAccess(k))) needRoad.push(c)
+      if (!fail || failures(c) < failures(fail)) fail = c
+    }
   }
+  const { limitedBy: limit, gfa = 0 } = pass ?? {}
+  const next = needRoad.filter((c) => c.gfa > gfa * DESIGN.sameFloorArea).sort((a, b) => a.gfa - b.gfa)[0]
+  if (pass && limit && next) pass.limitedBy = { ...limit, ...named(next.checks.find((k) => !k.pass)!) }
   return pass ?? fail
 }
