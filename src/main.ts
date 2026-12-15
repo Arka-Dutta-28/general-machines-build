@@ -73,11 +73,19 @@ map.addControl(new NavigationControl({ visualizePitch: true }), 'bottom-right');
 // are symmetric and #panels has no box (display: contents), so this pads nothing.
 const pad = () => {
   const r = $('panels').getBoundingClientRect();
-  const sheet = r.width > innerWidth / 2; // phones: a sheet across the top; otherwise a column on the left
-  map.setPadding({ top: sheet ? r.bottom : 0, left: sheet ? 0 : r.right, bottom: 0, right: 0 });
+  const sheet = r.width > innerWidth / 2; // phones: a sheet across the foot; otherwise a column on the left
+  map.setPadding({ top: 0, left: sheet ? 0 : r.right, bottom: sheet ? innerHeight - r.top : 0, right: 0 });
 };
 pad();
 addEventListener('resize', pad);
+// On a phone the two cards are tabs of the sheet; elsewhere both show and the tabs are hidden.
+type Tab = 'inputs' | 'results';
+const tab = (id: Tab) => {
+  $('panels').dataset.tab = id;
+  for (const t of ['inputs', 'results']) $(`tab-${t}`).setAttribute('aria-selected', String(t === id));
+};
+$('tab-inputs').addEventListener('click', () => tab('inputs'));
+$('tab-results').addEventListener('click', () => tab('results'));
 $('zone-name').textContent = zone.name;
 // On a phone the key would cover the plot, so it starts folded (the 640 px breakpoint in style.css).
 if (innerWidth <= 640) ($('legend') as HTMLDetailsElement).open = false;
@@ -341,12 +349,14 @@ map.on('load', () => {
       errors.hidden = !last;
       errors.textContent = last && 'errors' in last.result ? last.result.errors.join(' ') : '';
       $('design').innerHTML = '';
+      $('tab-gfa').textContent = '';
       three.repaint();
       return;
     }
     const a = last.result;
     errors.hidden = true;
     out('max-gfa', m2(a.limits.maxFloorArea));
+    out('tab-gfa', m2(a.limits.maxFloorArea));
     out('env-height', h(a.envelope.height));
     // Rounded toward the safe side, so the two add up to the plot.
     const footprint = Math.floor(a.limits.maxFootprint + 1e-6);
@@ -748,6 +758,7 @@ map.on('load', () => {
     }
     const { at, near, title, text } = GUIDE[i] as (typeof GUIDE)[number] & { near?: string };
     const el = $(at);
+    tab(el.closest('.panel')!.id as Tab);
     el.classList.add('guide-on');
     el.scrollIntoView({ block: 'nearest' });
     $('guide-count').textContent = `Step ${i + 1} of ${GUIDE.length}`;
@@ -766,7 +777,7 @@ map.on('load', () => {
   const closeGuide = () => step >= 0 && guide(-1);
   $('guide-open').addEventListener('click', () => guide(0));
   // Back to step 1 at the end: on a phone, step 3 leaves the panel scrolled down to the results.
-  const endGuide = () => (guide(-1), $('step-plot').scrollIntoView({ block: 'nearest' }));
+  const endGuide = () => (guide(-1), tab('inputs'), $('step-plot').scrollIntoView({ block: 'nearest' }));
   $('guide-skip').addEventListener('click', endGuide);
   $('guide-back').addEventListener('click', () => guide(step - 1));
   $('guide-next').addEventListener('click', () => (step + 1 < GUIDE.length ? guide(step + 1) : endGuide()));

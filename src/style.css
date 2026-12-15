@@ -479,6 +479,11 @@ button.small {
   color: var(--fail);
 }
 
+/* The tabs of the phone sheet; hidden on wider screens, where both cards show. */
+.tabs {
+  display: none;
+}
+
 h3 {
   margin: 16px 0 6px;
   font-size: 13px;
@@ -914,24 +919,80 @@ h3 {
   }
 }
 
-/* Phones: the card sits on top, so the map controls and the OSM attribution stay visible below it. */
+/* Phones: a sheet at the foot of the screen with a tab for each card, so the results are one tap
+   away. The map, its controls, the key, the banners and the guide sit above it. */
 @media (max-width: 640px) {
+  :root {
+    --sheet: 46%;
+  }
+
   #panels {
-    top: 12px;
-    left: 12px;
-    right: 12px;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
     width: auto;
-    max-height: 46%;
+    height: var(--sheet);
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -2px 16px rgb(0 0 0 / 0.12);
+  }
+
+  .tabs {
+    display: flex;
+    flex: none;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .tabs button {
+    flex: 1;
+    min-height: 46px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .tabs button[aria-selected='true'] {
+    border-bottom-color: var(--accent);
+    color: var(--accent);
+  }
+
+  #tab-gfa {
+    margin-left: 8px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
   }
 
   #panels .panel {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
     padding: 16px;
+  }
+
+  #panels[data-tab='inputs'] #results,
+  #panels[data-tab='results'] #inputs {
+    display: none;
+  }
+
+  #results {
+    border-top: 0;
+  }
+
+  .maplibregl-ctrl-bottom-right {
+    bottom: var(--sheet);
   }
 
   /* Above the OpenStreetMap attribution, which wraps to two lines on a phone. */
   .legend {
     left: 12px;
-    bottom: 64px;
+    bottom: calc(var(--sheet) + 52px);
     max-width: calc(100% - 90px);
     padding: 8px 10px;
   }
@@ -943,16 +1004,16 @@ h3 {
   }
 
   .top-centre {
-    top: calc(46% + 24px);
+    top: 12px;
     left: 50%;
     max-width: calc(100% - 24px);
   }
 
-  /* Low and compact, so the plot and its road side stay in view above it. */
+  /* Just above the sheet and compact, so the plot and its road side stay in view above it. */
   .guide {
     left: 12px;
     right: 12px;
-    bottom: 12px;
+    bottom: calc(var(--sheet) + 8px);
     width: auto;
     padding: 12px 14px;
     font-size: 14px;
