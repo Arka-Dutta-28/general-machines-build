@@ -113,15 +113,15 @@ export const maxFootprint = (site: LocalSite, rules: ZoneRules, f: Facts): numbe
 
 /**
  * The part of the plot where a building with these facts may have volume at height z.
- * `extra` pulls every side in by that much more.
+ * `extra` pulls the sides in by that much more, and `roadExtra` the road front.
  */
-export function regionAt(site: LocalSite, rules: ZoneRules, f: Facts, z: number, extra = 0): Region {
+export function regionAt(site: LocalSite, rules: ZoneRules, f: Facts, z: number, extra = 0, roadExtra = extra): Region {
   const side = sideSetback(rules, f).metres
   return inset(site.ring, [
     ...site.sides.map((seg) => ({ seg, distance: side + extra })),
     ...site.roads.map((r) => ({
       seg: r.reach,
-      distance: extra + Math.max(roadSetback(rules, f, r.width).metres, z / rules.roadHeight.ratio - r.width),
+      distance: roadExtra + Math.max(roadSetback(rules, f, r.width).metres, z / rules.roadHeight.ratio - r.width),
     })),
   ])
 }
@@ -203,5 +203,20 @@ export function envelope(site: LocalSite, rules: ZoneRules, type: BuildingType) 
     const at = (k: number) => straight + ((top - straight) * k) / n
     slices.push({ base: at(i), top: at(i + 1), region: regionAt(site, rules, facts, at(i + 1)) })
   }
-  return { facts, height: top, slices }
+  // The most floor area of any class that the road allows and that has room.
+  const usable = allowed.filter((f) => room(f, 0))
+  const maxGfa = Math.max(...(usable.length ? usable : allowed.length ? allowed : classes).map((f) => f.gfa))
+  return { facts, height: top, slices, maxGfa }
+}
+
+export interface AccessCap { minRoadWidth: number; minFrontage: number; orStationWithin?: number; source: string }
+
+/** The road rule that keeps a building at `gfa` from being any larger, or null when none does. */
+export function accessCap(site: LocalSite, rules: ZoneRules, type: BuildingType, gfa: number): AccessCap | null {
+  if (gfa >= rules.far.max * site.area - 0.01) return null
+  const hit = roadAccess(site, rules, { type, height: 0, gfa: gfa + 0.02 }).find((a) => !a.pass)
+  return hit ? {
+    minRoadWidth: hit.rule.minRoadWidth, minFrontage: hit.rule.minFrontage,
+    orStationWithin: hit.rule.orStationWithin?.metres, source: hit.rule.source,
+  } : null
 }

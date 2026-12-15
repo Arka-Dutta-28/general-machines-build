@@ -148,8 +148,7 @@ test('road width extremes reject 0 m and accept 100 m', () => {
   assert.ok(Object.values(wideRoad.designs).every(design => design?.pass))
 })
 
-// Known failure, filed as T14 (Team). Marked todo so CI can deploy; remove `todo` when T14 lands.
-test('huge parcel: the 12 m access road caps the reported floor area at 30,000 m²', { todo: 'T14, Team: maximum ignores the 30,000 m² access cap' }, () => {
+test('huge parcel: the 12 m access road caps the reported floor area at 30,000 m²', () => {
   const result = valid(rectangle(650, 650))
   near(result.plotArea, 422_500)
   assert.equal(result.envelope.assumes.gfa, 30_000)

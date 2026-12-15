@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { localFrame } from '../geo.ts'
 import type { ZoneRules } from '../rules/types.ts'
 import { zone } from '../rules/zone.ts'
-import { area, difference, distanceTo, edges, inset, inside, selfIntersects, type Pt, type Ring } from './geometry.ts'
+import { area, difference, distanceTo, edges, inset, inside, length, selfIntersects, type Pt, type Ring } from './geometry.ts'
 import { buildingClasses, envelope, readSite, regionAt, roadHeightLimit, roadSetback, sideSetback, type Site } from './envelope.ts'
 import { checkDesign } from './concepts.ts'
 import { analyse, type Analysis } from './index.ts'
@@ -233,6 +233,56 @@ test('front space: none up to 2 floors, 6 m for 3, 12 m above that (D13)', () =>
   assert.match(row(4, 4, 10)!.label, /no 12 m front space/) // within 20 m of the road
 })
 
+test('the stated maximum is the one the road allows, and names the road it would take', () => {
+  const huge: Ring = [[0, 0], [650, 0], [650, 650], [0, 650]]
+  const limits = (width: number, type: 'condo' | 'office' = 'condo', nearStation = false, ring = huge) =>
+    ok(analyse({ ...makeSite(ring, [{ edge: 0, width }]), nearStation }, type, zone)).limits
+  const twelve = limits(12)
+  near(twelve.maxFloorArea, 30_000, 0.1)
+  near(twelve.zoneFloorArea, 8 * 650 * 650, 1)
+  assert.deepEqual(twelve.cappedBy, { minRoadWidth: 18, minFrontage: 12, orStationWithin: undefined, source: 'Ministerial Regulation 33 (1992), cl.2' })
+  // Below the fire rule's 10 m road the cap is just under 10,000 m².
+  near(limits(8).maxFloorArea, 10_000, 0.1)
+  assert.equal(limits(8).cappedBy!.minRoadWidth, 10)
+  // The office test is the plan's, and a station lifts it to the next cap.
+  near(limits(11, 'office').maxFloorArea, 10_000, 0.1)
+  assert.equal(limits(11, 'office').cappedBy!.orStationWithin, 500)
+  near(limits(11, 'office', true).maxFloorArea, 30_000, 0.1)
+  // An 18 m road lifts every cap, and a small plot never meets one.
+  near(limits(18).maxFloorArea, limits(18).zoneFloorArea, 0.1)
+  assert.equal(limits(18).cappedBy, null)
+  assert.equal(limits(12, 'condo', false, SQUARE).cappedBy, null)
+})
+
+/** Height over the narrowest side of the tower, and the podium's floors. */
+const shape = (d: Analysis['designs']['slab']) => {
+  const tower = d!.blocks.at(-1)!
+  const ring = tower.geometry.coordinates[0].map((p) => localFrame([100.56, 13.74]).toLocal(p as Pt)).slice(0, -1) as Ring
+  return { slim: d!.height / Math.min(...edges(ring).map(length)), podium: d!.blocks[0].properties.floors }
+}
+
+test('for the same floor area, the wider and lower tower wins', () => {
+  // This plot and cap once gave a 31-floor tower, 8 times as tall as it was wide, on a one-floor podium.
+  const a = ok(analyse(makeSite(L, [{ edge: 0, width: 11 }]), 'office', zone))
+  const tower = a.designs['tower-on-podium']!
+  assert.ok(tower.pass && tower.gfa > 9_000, String(tower.gfa))
+  for (const d of [tower, a.designs.slab]) assert.ok(shape(d).slim <= 4, String(shape(d).slim))
+  // Where the area can only come from height, the tower still goes up for it.
+  const tall = ok(analyse(makeSite(L, [{ edge: 0, width: 20 }]), 'condo', zone)).designs['tower-on-podium']!
+  assert.ok(shape(tall).slim > 4 && tall.gfa > 20_000)
+})
+
+test('limitedBy names the office cap when a station would lift it, even if this shape also meets the height limit', () => {
+  for (const ring of [[[31, 6], [3, 28], [-23, 16], [-23, -22], [13, -29]], [[33, 11], [-7, 30], [-25, -14], [8, -34]]] as Ring[]) {
+    const site = makeSite(ring, [{ edge: 0, width: 11 }])
+    const [now, station] = [false, true].map((nearStation) =>
+      ok(analyse({ ...site, nearStation }, 'office', zone)).designs['tower-on-podium']!)
+    assert.ok(now.pass && station.gfa > now.gfa * 1.03)
+    assert.match(now.limitedBy!.clause, /cl\.17\(10\)/, now.limitedBy!.label)
+    assert.equal(now.limitedBy!.value, 12)
+  }
+})
+
 test('a type with no researched rules is refused', () => {
   assert.ok('errors' in analyse(makeSite(SQUARE, [{ edge: 0, width: 12 }]), 'hotel', zone))
 })
@@ -295,6 +345,7 @@ test("random plots: every design passes its own checklist, quickly", () => {
     for (const d of Object.values(a.designs)) {
       if (!d) continue
       designs++
+      if (d.kind === 'tower-on-podium') assert.ok(shape(d).podium > 1 || shape(d).slim <= 4, `plot ${k}: a needle on a one-floor podium`)
       const failed = d.checks.filter((c) => !c.pass)
       // Some plots barely touch their road, so no building can meet the front space rule there.
       if (failed.every((c) => c.id === 'front-space')) noFront += failed.length

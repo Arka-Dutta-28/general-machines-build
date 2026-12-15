@@ -1,7 +1,7 @@
 import type { Feature, MultiPolygon, Polygon } from 'geojson'
 import type { BuildingType, ZoneRules } from '../rules/types.ts'
 import { area, type Pt, type Ring } from './geometry.ts'
-import { envelope, maxFootprint, readSite, type Facts, type Site } from './envelope.ts'
+import { accessCap, envelope, maxFootprint, readSite, type AccessCap, type Facts, type Site } from './envelope.ts'
 import { concept, type Concept, type Kind } from './concepts.ts'
 
 export type { Site, Facts } from './envelope.ts'
@@ -15,7 +15,14 @@ export interface Design extends Omit<Concept, 'volumes'> { blocks: Block[] }
 
 export interface Analysis {
   plotArea: number
-  limits: { maxFloorArea: number; maxFootprint: number; minOpenSpace: number; minPlanted: number }
+  limits: {
+    /** The most the road allows, up to the zone's ratio. `zoneFloorArea` is the ratio alone. */
+    maxFloorArea: number
+    zoneFloorArea: number
+    /** The road rule that makes the first smaller than the second, or null. */
+    cappedBy: AccessCap | null
+    maxFootprint: number; minOpenSpace: number; minPlanted: number
+  }
   /** `assumes` is the building size whose setbacks the envelope uses. */
   envelope: { height: number; assumes: Facts; slices: EnvelopeSlice[] }
   /** Null when no building of that kind fits the plot. */
@@ -30,7 +37,7 @@ export function analyse(input: Site, type: BuildingType, rules: ZoneRules): Anal
   const { site } = read
   const polygon = (r: Ring): Pt[][] => [[...r, r[0]].map(site.toLngLat)]
   const env = envelope(site, rules, type)
-  const maxFloorArea = rules.far.max * site.area
+  const maxFloorArea = env.maxGfa
   // At full floor area. A smaller building may cover a little more.
   const footprint = maxFootprint(site, rules, { ...env.facts, gfa: maxFloorArea })
   const perFloorArea = rules.openSpace.filter((r) => r.of === 'total floor area').reduce((m, r) => Math.max(m, r.min), 0)
@@ -54,7 +61,9 @@ export function analyse(input: Site, type: BuildingType, rules: ZoneRules): Anal
   return {
     plotArea: site.area,
     limits: {
-      maxFloorArea, maxFootprint: footprint, minOpenSpace: site.area - footprint,
+      maxFloorArea, zoneFloorArea: rules.far.max * site.area,
+      cappedBy: accessCap(site, rules, type, maxFloorArea),
+      maxFootprint: footprint, minOpenSpace: site.area - footprint,
       minPlanted: rules.planted.shareOfOpenSpace * perFloorArea * maxFloorArea,
     },
     envelope: {
