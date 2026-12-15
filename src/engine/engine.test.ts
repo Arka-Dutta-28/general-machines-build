@@ -66,6 +66,7 @@ test('an inset can split a plot in two, or use it up', () => {
 
 test('setbacks follow road width and building height', () => {
   const low = { type: 'condo' as const, height: 9, gfa: 100 }
+  assert.equal(sideSetback(RULES, low).metres, 2)
   near(roadSetback(RULES, low, 8).metres, 2, 1e-9) // 6 m from the centre of an 8 m road
   near(roadSetback(RULES, low, 16).metres, 1.6, 1e-9)
   near(roadSetback(RULES, low, 30).metres, 2, 1e-9)
@@ -142,6 +143,42 @@ test('road and frontage cap the size of a building', () => {
   const slim = ok(analyse(makeSite([[0, 0], [11, 0], [40, 60], [-29, 60]], [{ edge: 0, width: 30 }]), 'condo', RULES))
   assert.ok(slim.envelope.height < 23)
   for (const d of Object.values(slim.designs)) assert.ok(!d || (d.height < 23 && d.gfa < 10_000))
+})
+
+test('the binding rule is the one whose removal lets the design grow', () => {
+  const lift: Record<string, Partial<ZoneRules>> = {
+    'road-height': { roadHeight: { ...RULES.roadHeight, ratio: 1e6 } },
+    'road-width-0': { roadAccess: [] },
+  }
+  for (const [ring, width, id] of [[L, 12, 'road-height'], [SQUARE, 8, 'road-width-0']] as const) {
+    const site = makeSite(ring, [{ edge: 0, width }])
+    const now = ok(analyse(site, 'condo', RULES)).designs
+    const lifted = ok(analyse(site, 'condo', { ...RULES, ...lift[id] })).designs
+    for (const kind of ['tower-on-podium', 'slab'] as const) {
+      const [d, more] = [now[kind]!, lifted[kind]!]
+      assert.equal(d.binding?.rule?.id, id, `${kind} on a ${width} m road`)
+      assert.equal(d.binding.floorsFree, 0)
+      assert.ok(d.binding.floorsShort > 0 && d.binding.broken.some((c) => c.id === id))
+      assert.ok(more.gfa > d.gfa * 1.05, `${kind}: ${d.gfa} to ${more.gfa} without ${id}`)
+    }
+  }
+})
+
+test('a design that uses the whole ratio is bound by the ratio', () => {
+  const d = ok(analyse(makeSite(SQUARE, [{ edge: 0, width: 30 }]), 'condo', RULES)).designs['tower-on-podium']!
+  assert.equal(d.binding?.rule?.id, 'far')
+  assert.equal(d.binding.floorsShort, 0)
+})
+
+test('a slab stopped by our slimness limit does not blame a rule', () => {
+  const big = L.map(([x, y]): Pt => [x * 2.5, y * 2.5])
+  const d = ok(analyse(makeSite(big, [{ edge: 0, width: 30 }]), 'condo', RULES)).designs.slab!
+  assert.ok(d.binding!.floorsFree > 0 && d.binding!.floorsFree < d.binding!.floorsShort)
+})
+
+test('a plot too slim for a high-rise still shows its low-rise envelope', () => {
+  const a = ok(analyse(makeSite([[0, 0], [55, 0], [55, 11], [0, 11]], [{ edge: 0, width: 12 }]), 'condo', RULES))
+  assert.ok(a.envelope.slices.length > 0 && a.envelope.height < 23)
 })
 
 test('a type with no researched rules is refused', () => {
