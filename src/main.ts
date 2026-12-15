@@ -11,12 +11,12 @@ import {
 } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
 import type { Object3D } from 'three';
-import { area, localFrame, type LngLat } from './geo';
+import { area, localFrame, type LngLat, type XY } from './geo';
 import { createScene, dispose } from './scene';
-import { addBuildings, hideBuildingsOn } from './site';
+import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, sideNearestRoad, useSnapshot } from './site';
 import { buildMassing } from './envelope';
 import { zone } from './rules/zone';
-import type { Analysis, Check, Design, Kind } from './engine/index.ts';
+import type { Analysis, Binding, Check, Design, Kind } from './engine/index.ts';
 import type { BuildingType } from './rules/types.ts';
 import type { Request } from './engine.worker.ts';
 
@@ -45,7 +45,7 @@ setWorkerUrl(workerUrl);
 
 const map = new Map({
   container: 'map',
-  style: 'https://tiles.openfreemap.org/styles/positron',
+  style: BASEMAP,
   center: [100.559, 13.7364],
   zoom: 17.3,
   pitch: 55,
@@ -55,14 +55,50 @@ const map = new Map({
 map.addControl(new NavigationControl({ visualizePitch: true }), 'bottom-right');
 if (import.meta.env.DEV) Object.assign(window, { map }); // for poking at it from the console
 
+// If OpenFreeMap fails, show a plain ground with the OSM snapshot of the demo area that ships with the site.
+let basemap: 'loading' | 'ready' | 'failed' = 'loading';
+let tileErrors = 0;
+const offline = (why: string) => {
+  const notice = $('map-notice');
+  notice.textContent = `${why} Showing an offline copy of OpenStreetMap around the demo plot.`;
+  notice.hidden = false;
+};
+const styleFailed = () => {
+  if (basemap !== 'loading') return;
+  basemap = 'failed';
+  offline('The map server did not answer.');
+  map.setStyle(plainStyle);
+};
+map.on('style.load', () => basemap === 'loading' && (basemap = 'ready'));
+map.on('error', (e) => {
+  if (!map.getSource('snapshot')) console.error(e.error); // once offline, every missing tile would log
+  if (basemap === 'loading') styleFailed();
+  else if ((e as { sourceId?: string }).sourceId === 'openmaptiles' && ++tileErrors === 3 && !map.getSource('snapshot')) {
+    offline('The map tiles are not loading.');
+    useSnapshot(map);
+  }
+});
+setTimeout(styleFailed, 10_000);
+
 map.on('load', () => {
-  addBuildings(map);
+  if (basemap === 'failed') useSnapshot(map);
+  else if (!map.getSource('snapshot')) addBuildings(map, 'openmaptiles');
   const three = createScene(map);
   map.addLayer(three.layer);
 
   // Reject self-intersecting plots. While drawing, only check committed corners.
   const noSelfCrossing = (f: GeoJSONStoreFeatures, { updateType }: { updateType: string }) =>
     updateType === 'provisional' ? { valid: true } : ValidateNotSelfIntersecting(f);
+  // A tap near a midpoint dot adds a corner, so picking the road side turns the dots off for one tap.
+  const editFlags = (midpoints: boolean) => ({
+    polygon: {
+      feature: {
+        draggable: true,
+        validation: ValidateNotSelfIntersecting,
+        coordinates: { draggable: true, midpoints, deletable: true },
+      },
+    },
+  });
   const draw = new TerraDraw({
     adapter: new TerraDrawMapLibreGLAdapter({ map }),
     modes: [
@@ -73,15 +109,7 @@ map.on('load', () => {
       new TerraDrawSelectMode({
         allowManualDeselection: false,
         keyEvents: null,
-        flags: {
-          polygon: {
-            feature: {
-              draggable: true,
-              validation: ValidateNotSelfIntersecting,
-              coordinates: { draggable: true, midpoints: true, deletable: true },
-            },
-          },
-        },
+        flags: editFlags(true),
         styles: {
           selectedPolygonColor: '#0b7285',
           selectedPolygonFillOpacity: 0.15,
@@ -120,36 +148,76 @@ map.on('load', () => {
   const typeSelect = $('building-type') as HTMLSelectElement;
   const view = (): View => (document.querySelector('input[name=view]:checked') as HTMLInputElement).value as View;
 
-  // Latest request wins: a drag sends many, and only the newest answer is drawn.
+  // One request at a time. A drag makes about 60 a second and the engine answers about 15, so
+  // only the newest waits its turn. Every answer is drawn, so the 3D follows the pointer.
   const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
+  type Job = { request: Request; ring: LngLat[] };
+  let running: Job | undefined;
+  let next: Job | undefined;
   let seq = 0;
-  const pending = new globalThis.Map<number, LngLat[]>();
+  let clearedAt = 0;
+  function ask(job: Job) {
+    if (running) return void (next = job);
+    running = job;
+    worker.postMessage(job.request);
+  }
   worker.onmessage = ({ data }: MessageEvent<{ id: number; result: Result }>) => {
-    const ring = pending.get(data.id);
-    for (const k of pending.keys()) if (k <= data.id) pending.delete(k);
-    if (data.id !== seq || !ring) return;
+    const { ring } = running!;
+    running = undefined;
+    if (next) {
+      const job = next;
+      next = undefined;
+      ask(job);
+    }
+    if (data.id <= clearedAt) return; // The plot it describes has been removed.
     last = { ring, result: data.result };
     render();
   };
 
+  // The road side is an index into the corners. Adding or removing a corner renumbers the sides,
+  // so then the side whose midpoint is nearest the old road side's midpoint takes over.
+  let roadEdge = 0;
+  let roadMid: LngLat | undefined;
+  let corners = 0;
+  let autoRoad = true; // until the user picks a side, use the one nearest a mapped road
+
   function syncEdges(ring: LngLat[]) {
     const { toLocal } = localFrame(ring[0]);
     const local = ring.map(toLocal);
-    const keep = Math.min(Number(edgeSelect.value) || 0, ring.length - 1);
+    const mid = (i: number): XY => {
+      const [a, b] = [local[i], local[(i + 1) % local.length]];
+      return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    };
+    if (autoRoad) {
+      const side = sideNearestRoad(map, ring);
+      if (side >= 0) {
+        roadEdge = side;
+        autoRoad = false;
+        $('road-hint').textContent = 'Set to the side nearest a mapped road. Change it if the plot faces another road.';
+      }
+    } else if (ring.length !== corners && roadMid) {
+      const [x, y] = toLocal(roadMid);
+      const d = (i: number) => Math.hypot(mid(i)[0] - x, mid(i)[1] - y);
+      roadEdge = local.reduce((best, _, i) => (d(i) < d(best) ? i : best), 0);
+    }
+    corners = ring.length;
+    roadEdge = Math.min(roadEdge, ring.length - 1);
+    const next = (roadEdge + 1) % ring.length;
+    roadMid = [(ring[roadEdge][0] + ring[next][0]) / 2, (ring[roadEdge][1] + ring[next][1]) / 2];
     edgeSelect.innerHTML = local
       .map((a, i) => {
         const b = local[(i + 1) % local.length];
         return `<option value="${i}">Side ${i + 1}, ${m(Math.hypot(b[0] - a[0], b[1] - a[1]))}</option>`;
       })
       .join('');
-    edgeSelect.value = String(keep);
+    edgeSelect.value = String(roadEdge);
     (map.getSource('road-edge') as import('maplibre-gl').GeoJSONSource).setData({
       type: 'Feature', properties: {},
-      geometry: { type: 'LineString', coordinates: [ring[keep], ring[(keep + 1) % ring.length]] },
+      geometry: { type: 'LineString', coordinates: [ring[roadEdge], ring[next]] },
     });
   }
 
-  // Runs on every edit, including each frame of a drag, so it only measures and posts to the worker.
+  // Runs on every edit, including each frame of a drag, so it only measures and asks the worker.
   function update() {
     const ring = plotRing();
     if (ring) {
@@ -157,18 +225,18 @@ map.on('load', () => {
       $('plot-area').textContent = m2(area(local));
       $('plot-corners').textContent = String(ring.length);
       syncEdges(ring);
-      const req: Request = {
+      const request: Request = {
         id: ++seq,
         site: {
           plot: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
-          roads: [{ edge: Number(edgeSelect.value), width: Number(widthInput.value) }],
+          roads: [{ edge: roadEdge, width: Number(widthInput.value) }],
         },
         type: typeSelect.value as BuildingType,
       };
-      pending.set(req.id, ring);
-      worker.postMessage(req);
+      ask({ request, ring });
     } else {
-      seq++;
+      clearedAt = seq;
+      next = undefined;
       last = undefined;
       $('plot-area').textContent = '–';
       $('plot-corners').textContent = '–';
@@ -209,6 +277,17 @@ map.on('load', () => {
     three.repaint();
   }
 
+  function bindingHtml(b: Binding | null, far: number): string {
+    if (!b) return '';
+    if (!b.floorsShort) return `<p class="hint">Uses all the floor area the zone allows, to the nearest whole floor.</p>`;
+    const floors = (n: number) => `${n} more floor${n > 1 ? 's' : ''}`;
+    const rule = b.rule && `<strong>${esc(b.rule.label)}</strong> (${esc(b.rule.source)})`;
+    const why = !b.floorsFree ? `The rule that stops it: ${rule}.`
+      : 'Our own limit on how slim a building may be stops it first.' +
+        (rule ? ` After ${floors(b.floorsFree)}, a rule would: ${rule}.` : ' No rule does.');
+    return `<p class="hint">Stops at FAR ${far.toFixed(2)}. FAR ${zone.far.max} would take ${floors(b.floorsShort)} at this shape. ${why}</p>`;
+  }
+
   function designHtml(d: Design | null, a: Analysis): string {
     if (!d) return '<p class="verdict fail">No design of this kind fits this plot.</p>';
     const failed = d.checks.filter((c) => !c.pass).length;
@@ -229,20 +308,84 @@ map.on('load', () => {
         <dt>Open space</dt><dd>${m2(a.plotArea - d.footprint)}</dd>
         <dt>Parking</dt><dd>${d.parking.spaces} spaces, ${m2(d.parking.area)}</dd>
       </dl>
+      ${bindingHtml(d.binding, d.gfa / a.plotArea)}
       <ul class="checks">${rows}</ul>${notices}`;
   }
 
-  edgeSelect.addEventListener('change', update);
+  const pickRoad = (i: number) => {
+    roadEdge = i;
+    autoRoad = false;
+    $('road-hint').textContent = '';
+    update();
+  };
+  edgeSelect.addEventListener('change', () => pickRoad(Number(edgeSelect.value)));
   widthInput.addEventListener('input', update);
   typeSelect.addEventListener('change', update);
   $('views').addEventListener('change', render);
+
+  const EDIT_HINT = 'Drag a corner to move it, or the inside to move the plot. Tap a dot between corners to add a corner.';
+  const hint = (text: string) => ($('hint').textContent = text);
+
+  // Picking the road side and removing a corner both work the same way with a mouse or a finger:
+  // press the button, then tap the map. (Right-click on a corner also removes it.)
+  let tapMode: 'road' | 'remove' | null = null;
+  const buttons = { road: $('pick-road'), remove: $('remove-corner') };
+  function arm(mode: typeof tapMode) {
+    if (tapMode === 'road' && plotId !== undefined) {
+      draw.updateModeOptions<typeof TerraDrawSelectMode>('select', { flags: editFlags(true) });
+      draw.deselectFeature(plotId);
+      draw.selectFeature(plotId);
+    }
+    tapMode = plotId === undefined ? null : mode;
+    buttons.road.setAttribute('aria-pressed', String(tapMode === 'road'));
+    buttons.remove.setAttribute('aria-pressed', String(tapMode === 'remove'));
+    if (tapMode === 'road') {
+      draw.updateModeOptions<typeof TerraDrawSelectMode>('select', { flags: editFlags(false) });
+      draw.deselectFeature(plotId!);
+      draw.selectFeature(plotId!);
+    }
+    hint(tapMode === 'road' ? 'Tap the side that faces the road.' : tapMode === 'remove' ? 'Tap the corner to remove.' : EDIT_HINT);
+  }
+  buttons.road.addEventListener('click', () => arm(tapMode === 'road' ? null : 'road'));
+  buttons.remove.addEventListener('click', () => arm(tapMode === 'remove' ? null : 'remove'));
+
+  const TAP = 30; // px: how close a tap must land to a side or a corner
+  map.on('click', ({ point }) => {
+    const ring = plotRing();
+    if (!tapMode || !ring) return;
+    const px = ring.map((p) => map.project(p));
+    if (tapMode === 'road') {
+      const dist = px.map((a, i) => {
+        const b = px[(i + 1) % px.length];
+        const [dx, dy] = [b.x - a.x, b.y - a.y];
+        const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy);
+      });
+      const i = dist.indexOf(Math.min(...dist));
+      if (dist[i] > TAP) return hint('That tap missed the plot. Tap one of its sides.');
+      arm(null);
+      pickRoad(i);
+    } else {
+      const dist = px.map((p) => Math.hypot(p.x - point.x, p.y - point.y));
+      const i = dist.indexOf(Math.min(...dist));
+      if (dist[i] > TAP) return hint('That tap missed the corners. Tap one of the white dots.');
+      if (ring.length <= 3) return hint('A plot needs at least three corners.');
+      const rest = ring.filter((_, k) => k !== i);
+      const geometry = { type: 'Polygon' as const, coordinates: [[...rest, rest[0]]] };
+      if (!ValidateNotSelfIntersecting({ type: 'Feature', geometry, properties: {} }).valid)
+        return hint('Removing that corner would make the sides cross.');
+      arm(null);
+      draw.updateFeatureGeometry(plotId!, geometry);
+      update();
+      hideBuildingsOn(map, plotRing());
+    }
+  });
 
   function selectPlot(id: string | number) {
     plotId = id;
     draw.setMode('select');
     draw.selectFeature(id);
-    $('hint').textContent =
-      'Drag a corner to move it, a midpoint to add a corner, or the inside to move the plot. Right-click a corner to remove it.';
+    hint(EDIT_HINT);
     update();
     hideBuildingsOn(map, plotRing());
   }
@@ -254,16 +397,22 @@ map.on('load', () => {
     if (mode === 'polygon') selectPlot(id);
     else hideBuildingsOn(map, plotRing());
   });
-  // New tiles bring new buildings to check against the plot.
-  map.on('idle', () => hideBuildingsOn(map, plotRing()));
+  // New tiles bring new buildings to check against the plot, and roads for the first guess at its road side.
+  map.on('idle', () => {
+    hideBuildingsOn(map, plotRing());
+    if (autoRoad && plotRing()) update();
+  });
 
   $('draw-new').addEventListener('click', () => {
+    arm(null);
     draw.clear();
     plotId = undefined;
+    [autoRoad, roadMid, corners] = [true, undefined, 0];
+    $('road-hint').textContent = '';
     update();
     hideBuildingsOn(map, null);
     draw.setMode('polygon');
-    $('hint').textContent = 'Click to place each corner. Click the first corner again to close the plot.';
+    hint('Click to place each corner. Click the first corner again to close the plot.');
   });
 
   const id = draw.getFeatureId();

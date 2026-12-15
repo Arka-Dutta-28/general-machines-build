@@ -1,5 +1,17 @@
+import { area as regionArea, edges, inset, intersection } from './engine/geometry.ts';
+
 export type LngLat = [number, number];
 export type XY = [number, number];
+
+/**
+ * Returns a test for "this building reaches onto the plot", in local metres. Slivers thinner than
+ * `tolerance` along the plot edge do not count: the zoom-14 tile grid is 0.58 m at Bangkok, so a
+ * neighbour's wall on the plot line can land up to 0.3 m inside it.
+ */
+export function overlapTest(plot: XY[], tolerance = 0.5) {
+  const core = inset(plot, edges(plot).map((seg) => ({ seg, distance: tolerance })));
+  return (building: XY[]) => core.length > 0 && regionArea(intersection([building], core)) > 0.01;
+}
 
 const A = 6378137; // WGS84 semi-major axis, metres
 const F = 1 / 298.257223563;

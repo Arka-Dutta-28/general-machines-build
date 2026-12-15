@@ -162,13 +162,17 @@ export const isAllowed = (site: LocalSite, rules: ZoneRules, f: Facts) =>
 export interface Slice { base: number; top: number; region: Region }
 
 /**
- * The allowed volume as a stack of slices, for the tallest class of building the road allows.
+ * The allowed volume as a stack of slices, for the tallest class of building that the road
+ * allows and that leaves room on the plot. A slim plot can be too narrow for the high-rise
+ * setbacks and still take a low building.
  * Each slice uses its top, so the stack always sits inside the true sloping limit.
  */
 export function envelope(site: LocalSite, rules: ZoneRules, type: BuildingType) {
   const classes = buildingClasses(site, rules, type)
-  const facts = classes.find((f) => isAllowed(site, rules, f)) ?? classes[0]
-  const exists = (z: number) => area(regionAt(site, rules, facts, z)) > 1
+  const room = (f: Facts, z: number) => area(regionAt(site, rules, f, z)) > 1
+  const allowed = classes.filter((f) => isAllowed(site, rules, f))
+  const facts = allowed.find((f) => room(f, 0)) ?? allowed[0] ?? classes[0]
+  const exists = (z: number) => room(facts, z)
 
   let top = 0
   if (exists(0)) {

@@ -39,6 +39,20 @@ export interface Check {
   compare?: '<=' | '>='
   unit?: 'm' | 'm²' | 'x' | '%'
 }
+/** Why a design stops short of the zone's floor area ratio. */
+export interface Binding {
+  /** The first rule that fails as floors are added. Null when only our design choices stop it. */
+  rule: Check | null
+  /**
+   * Floors that could be added before `rule` fails. Above 0, our design choices (how slim a
+   * building may be) stop this design before the law does.
+   */
+  floorsFree: number
+  /** Every rule that fails by the time the design reaches the zone's ratio. */
+  broken: Check[]
+  /** Floors still missing on each tower or slab, at the same shape. 0 when the ratio is used up. */
+  floorsShort: number
+}
 export interface Concept {
   kind: Kind
   volumes: Volume[]
@@ -51,6 +65,8 @@ export interface Concept {
   height: number
   checks: Check[]
   pass: boolean
+  /** Null for a design that fails: its failing rows say why. */
+  binding: Binding | null
 }
 
 const topOf = (v: Volume) => v.base + v.floors * v.floorHeight
@@ -157,6 +173,30 @@ export function checkDesign(site: LocalSite, rules: ZoneRules, type: BuildingTyp
     checks.findIndex((d) => d.label === c.label && d.limit === c.limit && d.source === c.source) === i)
 }
 
+/**
+ * Add floors to the design until it reaches the zone's ratio, and see which rule gives way
+ * first. It moves nothing, so it explains this design and not every possible building.
+ */
+function findBinding(site: LocalSite, rules: ZoneRules, type: BuildingType, volumes: Volume[]): Binding {
+  const top = Math.max(...volumes.map((v) => v.base))
+  const taller = (n: number) => volumes.map((v) => (v.base === top ? { ...v, floors: v.floors + n } : v))
+  const failed = (n: number) => checkDesign(site, rules, type, taller(n)).filter((c) => !c.pass)
+  const gfa = volumes.reduce((s, v) => s + v.floors * area([v.ring]), 0)
+  const perFloor = volumes.filter((v) => v.base === top).reduce((s, v) => s + area([v.ring]), 0)
+  const floorsShort = Math.max(0, Math.floor((rules.far.max * site.area - gfa) / perFloor + 1e-6))
+
+  // One floor can break several rules. Name the ratio first, then the road: no redesign can fix it.
+  const order = ['far', 'road-width', 'frontage', 'road-height']
+  const rank = (c: Check) => (order.findIndex((id) => c.id.startsWith(id)) + order.length + 1) % (order.length + 1)
+  let rule: Check | null = null
+  let floorsFree = 0
+  while (!rule && floorsFree < Math.max(1, floorsShort)) {
+    rule = failed(floorsFree + 1).sort((a, b) => rank(a) - rank(b))[0] ?? null
+    if (!rule) floorsFree++
+  }
+  return { rule, floorsFree, floorsShort, broken: floorsShort ? failed(floorsShort) : [] }
+}
+
 function finish(site: LocalSite, rules: ZoneRules, kind: Kind, type: BuildingType, volumes: Volume[]): Concept {
   const levels = new Map<number, number>()
   for (const v of volumes)
@@ -176,13 +216,15 @@ function finish(site: LocalSite, rules: ZoneRules, kind: Kind, type: BuildingTyp
   for (const f of floorAreas) left -= f.parking = Math.min(left, f.area)
 
   const checks = checkDesign(site, rules, type, volumes)
+  const pass = checks.every((c) => c.pass)
   return {
     kind, volumes, floorAreas, checks,
     gfa, height,
     parking: { spaces, area: spaces * DESIGN.parkingArea, source: rule?.source ?? 'No parking rule applies at this size' },
     notices: rules.notices.filter((n) => applies(n.when, facts)).map(({ text, source }) => ({ text, source })),
     footprint: area(volumes.filter((v) => v.base === 0).map((v) => v.ring)),
-    pass: checks.every((c) => c.pass),
+    pass,
+    binding: pass ? findBinding(site, rules, type, volumes) : null,
   }
 }
 

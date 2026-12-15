@@ -5,7 +5,7 @@ import { envelope, maxFootprint, readSite, type Facts, type Site } from './envel
 import { concept, type Concept, type Kind } from './concepts.ts'
 
 export type { Site, Facts } from './envelope.ts'
-export type { Check, Concept, Kind } from './concepts.ts'
+export type { Binding, Check, Concept, Kind } from './concepts.ts'
 export { projection } from './geometry.ts'
 
 /** Extrude `geometry` from `base` to `top`, both in metres above the ground. */

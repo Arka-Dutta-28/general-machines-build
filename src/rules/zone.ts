@@ -32,7 +32,8 @@ export const zone: ZoneRules = {
     { when: {}, roadFrom: 20, metres: 2, source: `${BMA}, cl.50` }, // At exactly 20 m both give 2 m.
   ],
   sideSetback: [ // D11
-    { when: {}, metres: 3, source: `${BMA}, cl.54` },
+    { when: {}, metres: 2, source: `${MR55}, cl.50(1)` },
+    { when: { heightOver: 9 }, metres: 3, source: `${MR55}, cl.50(2)` },
     ...strictClass({ metres: 6, alsoRoad: true, source: `${MR33}, cl.4` }),
   ],
   roadHeight: { ratio: 2, source: `${BMA}, cl.49` }, // D10
