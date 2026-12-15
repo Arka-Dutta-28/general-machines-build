@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-16 (agent/course, agent/team and agent/codex merged; deployed)
+1. Works: the map now falls back to an offline OSM copy of the demo area when the tile server is down (checked on the production build with the server blocked), the road side can be tapped on the map, plots edit on touch screens, the 3D follows a drag, and each design says which rule stops it short of FAR 8.
+2. Tests: 34 pass, including Codex's nine hard-plot tests; the slim-plot bug Codex found (55 x 11 m plot, empty envelope) is fixed by Team.
+3. Rules: Codex's checks of the office entries are in DECISIONS.md (office counts as a commercial building, a 6 m front space for 3-storey buildings, office EIA, 300 m² parking trigger). Course's decisions are renumbered D24 to D26.
+4. Next: T12 (office in the engine, one lng/lat-to-metres conversion, the 6 m front-space tier), then T13 (show office and the binding rule's clause), T1 (trace Y.10), T5 (designs that use more of FAR 8).
+5. Weak: office is still refused on the page; the demo plot and the office example plot are not yet checked against the Y.10 map.
+
 ## 2026-12-16 (agent/course and agent/team merged, engine wired, deployed)
 1. Works: draw any plot on a 3D Bangkok map, mark the road side and width, and see the allowed space and two designs, each with a pass/fail checklist naming its clause. Updates live while dragging.
 2. The engine runs in a background worker, so dragging stays smooth even on odd plots.
