@@ -12,9 +12,11 @@ Status: **Arka** = Arka chose between options; **Lead** = lead session's call, o
 | S3 | Ministerial Regulation No. 33 (B.E. 2535, 1992), consolidated to amendment No. 69 (2021) | ASA consolidated copy: https://download.asa.or.th/03media/04law/cba/mr/mr35-33-upd69.pdf | Same. |
 | S4 | Bangkok Metropolitan Administration (BMA) Ordinance on Building Control B.E. 2544 (2001). Gazette vol. 118, special part 75 ง, 3 Aug 2001 | ASA copy: https://download.asa.or.th/03media/04law/cba/bb/bb44-03.pdf | The BMA's own copy (webportal.bangkok.go.th, Legis_Building_2544.pdf) served an HTML page, not the PDF. |
 | S5 | Status of the 4th-revision draft Bangkok plan | https://plan4bangkok.com/process/ , https://www.thansettakij.com/real-estate/650682 | Secondary (project site and press). Used only for "is the 2013 plan still in force". |
+| S7 | Building Control Act B.E. 2522 (1979), as amended to No. 5 (2015), ss.8–10 | Council of State consolidation mirrored by Mahidol University: https://www.si.mahidol.ac.th/Th/research-academics/research/division_3/biosafety/doc/law/63%20พระราชบัญญัติควบคุมอาคาร%20พ.ศ.2522.pdf | Consolidation. Used for which of a ministerial regulation and a local ordinance governs (D29). |
+| S8 | Royal Gazette originals of MR 33 (1992), MR 50 (1997), MR 55 (2000), MR 68 (2020) and the BMA ordinance (2001), read by Codex for T9 | Links per clause in `research/gazette-check.md` | Primary text (D30). |
 | S6 | EIA trigger for condominiums | ONEP (environment office) page: https://www.onep.go.th/eia/ | An official agency page, but not the Gazette notification. Informational row only. |
 
-The ASA copies are not the Royal Gazette itself. ASA is the professional body for architects, and its consolidations are what Thai practitioners use. Before the submission, spot-check the numbers that drive the envelope against the Gazette (task T9).
+The ASA copies are not the Royal Gazette itself. ASA is the professional body for architects, and its consolidations are what Thai practitioners use. Codex spot-checked the numbers that drive the envelope against the Gazette originals (T9, done; D30).
 
 ## D1. Plan version: 2013 plan in force. Arka.
 - The 2013 plan (S1) still governs. The 4th-revision draft finished its 90-day objection period on 9 Nov 2026. Press reports expect it to take effect in 2027 (S5).
@@ -59,6 +61,7 @@ The ASA copies are not the Royal Gazette itself. ASA is the professional body fo
 - **Checked on Arka's question: what is the 18 m?** It is the road's right-of-way. Clause 2, second paragraph, reads "ด้านหนึ่งด้านใดของที่ดินนั้นยาวไม่น้อยกว่า 12.00 เมตร ติดถนนสาธารณะที่มีเขตทางกว้างไม่น้อยกว่า 18.00 เมตร": one plot side at least 12 m long, facing a public road whose right-of-way (เขตทาง) is at least 18 m. So the frontage stays 12 m in both cases, and only the road's right-of-way changes, from 10 m to 18 m.
 - Engine rule: let F be the length of the road edge the user picked, W the right-of-way and A the total floor area. High-rise or extra-large is allowed only if F ≥ 12 and W ≥ 10 (A ≤ 30,000), or F ≥ 12 and W ≥ 18 (A > 30,000). With 10 ≤ W < 18, total floor area is also capped at 30,000 m².
 - Not modelled: the condition that the road connects through to another road of the same width. The user has to confirm it, and the checklist shows it as "assumed".
+- **Reconciled with Codex's Gazette audit (D30).** The 1992 original of cl.2 set a different test above 30,000 m²: an 18 m right-of-way for at least half the road's length, or for at least 500 m from the building. MR 50 cl.5 (Gazette vol. 114, part 67 ก, 11 Nov 1997, p.58) replaced it with the text above: an 18 m right-of-way running continuously to another public road at least 18 m wide. MR 50 also added the clear 12 m fire-engine access strip from the frontage to the building. The half-length and 500 m tests are no longer law, so the engine keeps the amended rule and nothing changes. The road connection and the 12 m strip stay "assumed" on the checklist; neither is measured.
 
 ## D7a. The 2013 plan adds no road or size condition for condos in Y.10. Checked on Arka's question.
 - We searched the whole plan text (S1) for อาคารอยู่อาศัยรวม (residential building), อาคารชุด (condominium), อาคารขนาดใหญ่ (large building) and อาคารสูง (high-rise). There are 21 hits, and none falls inside cl.15–17, the clauses for Y.8, Y.9 and Y.10.
@@ -68,18 +71,18 @@ The ASA copies are not the Royal Gazette itself. ASA is the professional body fo
 - Result: in Y.10 the envelope depends only on the building rules (D7, D9–D13) and FAR/OSR (D3).
 
 ## D8. Road width means right-of-way (เขตทาง). The user enters it. Lead.
-- S1 and S3 measure roads by right-of-way. S2 and S4 say "road width". We read both as right-of-way, kerb line to kerb line of the public land, not the paved carriageway.
+- S1 and S3 measure roads by right-of-way. S2 and S4 say "road width". We read both as right-of-way, measured between the land boundaries on either side, not the paved carriageway. BMA cl.5(4) defines it so and counts footways, planting strips and ditches in it. (Corrected after Codex's audit: an earlier version said "kerb line to kerb line", which is wrong.)
 - S1 cl.36 says that where the plan marks a road to be widened (lines ก and ข), the widening line counts as the road boundary for building setbacks. The tool takes the right-of-way as an input. OSM rarely records it, so the default is a guess from the road class, and the guess is labelled.
 - The user picks which plot edge faces the road.
 
-## D9. Setback from the road (BMA Ord. cl.50, S4; the same numbers as MR 55 cl.41, S2)
+## D9. Setback from the road (BMA Ord. cl.50, S4, and MR 55 cl.41, S2: the same bands, different coverage, see D29)
 Applies to buildings over 2 storeys or over 8 m, and to large buildings:
 | Road right-of-way W | Setback |
 |---|---|
 | W < 10 m | 6 m from the road centreline, so (6 − W/2) m from the plot's road edge |
 | 10 m ≤ W ≤ 20 m | W/10 from the road edge |
 | W > 20 m | 2 m from the road edge |
-- The BMA ordinance governs inside Bangkok (its cl.3 replaces earlier Bangkok rules). The values match MR 55, so the choice makes no difference to the result.
+- Both apply inside Bangkok. The band values match, but the two clauses do not cover the same buildings: BMA cl.50 exempts small residential buildings, and MR 55 cl.41 does not. D29 settles which governs. (An earlier version said the choice made no difference. Codex's audit showed that was too broad.)
 - **Checked on Arka's question: which line do we offset from?** The text names the line in each case:
   - W < 10 m: "ห่างจากกึ่งกลางถนนสาธารณะอย่างน้อย 6 เมตร", 6 m from the **road centreline**.
   - 10 m ≤ W ≤ 20 m: "ห่างจากเขตถนนสาธารณะอย่างน้อย 1 ใน 10 ของความกว้าง", W/10 from the **road boundary**.
@@ -87,7 +90,7 @@ Applies to buildings over 2 storeys or over 8 m, and to large buildings:
   - Exactly 10 m and exactly 20 m both fall in the middle case: "ตั้งแต่ 10 เมตรขึ้นไป แต่ไม่เกิน 20 เมตร", from 10 m up to and including 20 m.
 - Engine rule, offsetting from the plot's road edge, which we treat as the road boundary: s = max(0, 6 − W/2) if W < 10; s = W/10 if 10 ≤ W ≤ 20; s = 2 if W > 20. A 3 m floor from the centreline applies to every building when W < 6 m (cl.50 para 1), and the 6 m rule already covers it.
 - Assumption: the centreline is W/2 from the plot's road edge, so the road is symmetric about its boundary lines. It holds when the user's W is the full right-of-way and the plot edge is the boundary. If a widening line applies (D8), the user should enter the widened W.
-- The rule binds a condo once it exceeds 2 storeys or 8 m, or is a large building. Cl.50 para 2 exempts only residential buildings of at most 3 storeys or 10 m with at most 1,000 m². None of our designs is that small, and the checklist says so.
+- The rule binds a condo once it exceeds 2 storeys or 8 m, or is a large building, or has a listed use such as a commercial building (MR 55 cl.41). BMA cl.50 para 2 exempts residential buildings of at most 3 storeys or 10 m with at most 1,000 m²; that exemption is not applied (D29).
 - Interaction with D11: for a high-rise, MR 33 cl.4 needs 6 m from the public road. The engine applies max(cl.50 setback, 6 m) on the road edge.
 
 ## D10. Height limited by road width (BMA Ord. cl.49 para 1; MR 55 cl.44)
@@ -99,13 +102,13 @@ Applies to buildings over 2 storeys or over 8 m, and to large buildings:
 ## D11. Distance to boundaries
 | Rule | Value | Source |
 |---|---|---|
-| High-rise or extra-large: outermost part, above and below ground | ≥ 6 m from neighbours' land and from the public road | MR 33 cl.4 |
-| High-rise or extra-large: fire-access road round the building | carriageway ≥ 6 m, unroofed | MR 33 cl.3 (it may lie inside the 6 m setback) |
+| High-rise or extra-large: outermost part, above and below ground | ≥ 6 m from neighbours' land and from the public road | MR 33 cl.4 as replaced by MR 50 cl.7 (1997); the 1992 original said 5 m, to floors and walls |
+| High-rise or extra-large: fire-access road round the building | carriageway ≥ 6 m, unroofed | MR 33 cl.3 as replaced by MR 50 cl.6 (it may lie inside the 6 m setback; the setback alone does not prove the road is usable) |
 | Openings, doors, vents or balcony edges facing private land, storey 2 and below or up to 9 m | ≥ 2 m from the boundary | BMA Ord. cl.54 |
 | The same, storey 3 and above or above 9 m | ≥ 3 m from the boundary | BMA Ord. cl.54 |
 | Walls or balconies with openings, building up to 9 m | ≥ 2 m | MR 55 cl.50(1) |
 | The same, building above 9 m and below 23 m | ≥ 3 m | MR 55 cl.50(2) |
-| A wall closer than that | must be solid, ≥ 0.5 m from the boundary; on the boundary only with the neighbour's written consent and building ≤ 15 m | MR 55 cl.50 para 2 |
+| A wall closer than that | must be solid, ≥ 0.5 m from the boundary, with a solid wall at least 1.80 m high along that side of the roof deck; on the boundary only with the neighbour's written consent and building ≤ 15 m | MR 55 cl.50 para 2 (1.80 m added after Codex's audit, D30) |
 | Clear space all round, building up to 15 m | ≥ 1 m | BMA Ord. cl.55 para 1 |
 | Clear space all round, building above 15 m | ≥ 2 m | BMA Ord. cl.55 para 2 |
 
@@ -244,6 +247,27 @@ Engine rule for non-road edges, set by the design's total height H:
 - The largest footprint is rounded down and the least open space is the rest of the plot, so the two add up to the plot.
 - Why: the floor table, the ratio, the open space and the checklist then agree to the last digit, so a client adding up the table gets the page's own number.
 
+## D29. Small residential buildings and the road setback: MR 55 cl.41 governs, so the BMA exemption is not applied. Lead, on Codex's audit.
+- **The conflict.** BMA cl.50 para 2 exempts residential buildings of at most 3 storeys or at most 10 m, with at most 1,000 m², from the road-setback bands (D9). MR 55 cl.41 applies the same bands to every building over 2 storeys or 8 m, and to listed uses, with no such exemption. So for a residential building of 3 storeys, or over 8 m up to 10 m, with at most 1,000 m², the BMA text exempts it and MR 55 does not.
+- **Which governs, from the Building Control Act (S7).** S.9 para 1: once a ministerial regulation covers a matter under s.8, the local government must follow it, except as s.10 allows. S.10 allows a local ordinance on that matter in two cases: (1) to add detail **without conflicting with** the regulation; (2) to conflict with it, for a local need, **only with the Building Control Committee's approval and the Minister's**. The BMA ordinance's own closing note cites ss.9 and 10(1), not 10(2) (S4, last page). An exemption that removes a setback MR 55 requires conflicts with MR 55, and 10(1) does not allow that.
+- **Decision.** In Bangkok both apply and the stricter binds: the bands apply to every building over 2 storeys or 8 m, or of a listed use, as MR 55 cl.41 says. The BMA exemption is not applied.
+- **Uncertainty.** We have not found whether the Committee approved the BMA ordinance under s.10(2) for this clause; the ordinance does not say so. If it did, the exemption would hold. The strict reading can only make a small building's allowed space smaller, never larger.
+- **What it changes.** Our designs are never that small, so no current design changes. The engine applies the bands to every condo and office, including buildings of 2 storeys or less and 8 m or less, which MR 55 does not reach. T16 fixes that trigger.
+
+## D30. Royal Gazette audit of the envelope numbers (T9, done). Codex; the lead re-read the clauses where it found a conflict (D7, D29).
+- Codex compared every envelope-driving clause with the Gazette originals and their amending regulations, at engine commit `c582c89` (`research/gazette-check.md`, S8).
+- **Confirmed, as in the engine:**
+  - MR 33 cl.1: high-rise from **23 m**, extra-large from **10,000 m²** in total or on one floor; both inclusive (D6).
+  - MR 33 cl.2, as amended by MR 50 cl.5: **12 m** of frontage; right-of-way **≥ 10 m** up to **30,000 m²**, **≥ 18 m** above (D7).
+  - MR 33 cl.4, as amended by MR 50 cl.7: **6 m** setback for high-rise and extra-large buildings. The 1992 original said **5 m**; the 6 m comes from MR 50 (1997) (D11).
+  - MR 55 cl.41 and BMA cl.50: **3 m** from the centreline on roads under 6 m; the bands **6 m from the centreline** (W < 10 m), **W/10 from the boundary** (10–20 m inclusive), **2 m from the boundary** (W > 20 m) (D9).
+  - MR 55 cl.44 and BMA cl.49: height **≤ 2 ×** the horizontal distance to the far boundary of the road, at every point (D10). MR 68 cl.3 leaves out a separate structure on the roof that is itself a building.
+  - MR 55 cl.50: **2 m** for a building up to **9 m**, **3 m** over 9 m and under 23 m (D11).
+  - BMA cl.52: open space **30 %** of the plot with homes, **10 %** for non-residential only; front space **6 m**, or **12 m** above 3 storeys; rear walkway **2 m**; cl.53 exemption at **more than 1/8** of the perimeter and **≤ 20 m** from the road (D12, D13, D21).
+  - BMA cl.54: **2 m** up to the 2nd storey or 9 m, **3 m** from the 3rd storey or above 9 m (D11).
+- **Corrected in this file:** D8 (right-of-way is land boundary to land boundary), D9 (the two clauses differ in coverage; D29), D11 (the 1.80 m roof-deck wall; MR 50 as the source of 6 m), D7 (the superseded 1992 test).
+- **Engine gaps found, filed as T16 (Team):** the road-setback trigger; the cl.52(6) front-space trigger and its unmeasured conditions; the cl.54 storey trigger; unmeasured access strips.
+
 ## Errors caught
 
 ### By Codex, checking D19–D23 against the Thai text (relayed by Arka, 2026-12-16)
@@ -258,6 +282,13 @@ Engine rule for non-road edges, set by the design's total height H:
 ### By Codex, checking the demo plots against the zone map (2026-12-16)
 - The default demo plot off Sukhumvit Soi 12 was in พ.5-4 (commercial), not ย.10: every corner is within the 200 m strip south of Sukhumvit on BMA sheet 1033. The page showed Y.10 rules for it from the first deploy until this fix. Replaced by a plot in ย.10-4 on sheet 1039, with its distances from Sukhumvit and Asok Montri confirmed by Codex and measured again by the lead (D17, `research/zone-check.md`).
 - The Soi 31 office example is in ย.10-4 on sheet 1039 (`research/zone-check.md`).
+
+### By Codex, auditing the envelope numbers against the Royal Gazette (T9, 2026-12-16)
+- D9 said BMA cl.50 and MR 55 cl.41 give the same result. They differ for small residential buildings; resolved in D29.
+- D8 said right-of-way runs kerb line to kerb line. BMA cl.5(4) measures between land boundaries, footways and ditches included.
+- D11 left out the 1.80 m solid roof-deck wall that goes with a solid wall closer than 2 or 3 m.
+- The engine applies the road-setback bands and the front space by height alone, and checks the cl.54 setback by height, not storey (T16).
+- Confirmed: every other number the envelope uses (D30). The 6 m in MR 33 cl.4 is MR 50's; the 1992 original had 5 m.
 
 ### In AI search summaries, caught by reading the primary text
 - MR 33 cl.2: a search summary said 10 m of right-of-way for buildings > 30,000 m². The primary text says 18 m (D7).

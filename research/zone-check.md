@@ -29,3 +29,17 @@ Use this approximately **1,736 m²** demo outline, about **0.6 km northeast** of
   [100.564330, 13.738663]
 ]
 ```
+
+### Clearance from the commercial boundary
+
+The annex for **พ.5-3**, immediately north of Sukhumvit and west of this plot, reads:
+
+> ด้านตะวันออก จดเส้นขนานระยะ ๒๐๐ เมตร กับริมเขตทางถนนอโศกมนตรี ฟากตะวันออก มหาวิทยาลัยศรีนครินทรวิโรฒ ประสานมิตร และโรงเรียนสาธิตมหาวิทยาลัยศรีนครินทรวิโรฒ ประสานมิตร
+>
+> ด้านใต้ จดถนนสุขุมวิท ฟากเหนือ
+
+Its eastern boundary follows the line **200 m east of Asok Montri’s eastern right-of-way** and the named university and demonstration school. Its southern boundary is **the north side of Sukhumvit**. The ย.10-4 annex describes the same common boundary from the other side. The 200 m offset from Sukhumvit itself applies to the south-side sector discussed above. [Annex, พ.5-3, printed p. 94](https://webportal.bangkok.go.th/public/user_files_editor/354/aboutcpud/2556/4law.pdf#page=196) · [Annex, ย.10-4, printed p. 71](https://webportal.bangkok.go.th/public/user_files_editor/354/aboutcpud/2556/4law.pdf#page=173) · [Watthana sheet 1039](https://webportal.bangkok.go.th/public/user_files_editor/354/DISTRICT_CPD/2556/1039.pdf#page=1)
+
+The replacement’s closest corner is **357 m from the mapped northern Sukhumvit carriageway centreline** and **351 m from the mapped north-side sidewalk segment**. The sidewalk puts the distance from Sukhumvit’s northern right-of-way at **roughly 350 m** for this map check. The public sources provide a sidewalk trace and the zoning sheet, with no surveyed right-of-way line at the measurement point. [Sukhumvit carriageway](https://www.openstreetmap.org/way/452046129) · [North-side sidewalk](https://www.openstreetmap.org/way/1356720737)
+
+The relevant commercial clearance is eastward. The shortest distance to a mapped Asok Montri carriageway is **275 m**. An eastward adjustment of **25 m** from that carriageway towards the plot, used as a sensitivity check for the right-of-way location, still leaves about **50 m** beyond the statutory 200 m line. The official sheet places the whole polygon on the ย.10-4 side, south of the named campus boundaries. The replacement has sufficient map margin at its existing coordinates. [Asok carriageway near the closest point](https://www.openstreetmap.org/way/766072322) · [Watthana sheet 1039](https://webportal.bangkok.go.th/public/user_files_editor/354/DISTRICT_CPD/2556/1039.pdf#page=1)
