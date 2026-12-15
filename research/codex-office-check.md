@@ -1,0 +1,27 @@
+# Bangkok Y.10 office rules source check
+
+This records the independent review of the lead’s original D19–D23 entries. The reviewed text was the Royal Gazette planning regulation and its corrigendum, Bangkok’s Building Control Ordinance, the national building regulations, and the 2025 environmental assessment amendment.
+
+## D19 · Office eligibility
+
+The 2013 plan lists offices separately from commercial use. Section 17(10) restricts offices with **operating area over 10,000 m²**. The exception is frontage on a public road with a qualifying right-of-way of **at least 12 m**, or a site **within 500 m of a mass-transit station platform boundary**. Exactly 10,000 m² is below the zoning restriction. Section 36(2) supplies the access and continuity conditions, including one 12 m parcel side on the access road and the 200 m band. The plan’s office use provision still operates alongside building control requirements. [2013 plan §§4, 17 and 36–37](https://webportal.bangkok.go.th/public/user_files_editor/354/aboutcpud/2556/4law.pdf).
+
+The October 2013 Gazette corrigendum adds public roads meeting the dimensional conditions under §36(1)–(4) as an alternative to roads named in the map schedule. A 12 m width entered in the tool alone leaves the other §36 conditions unverified. Section 4 includes associated areas used outside the building in operating area. Using floor area plus parking as a proxy can miss qualifying outdoor areas. [2013 plan §4](https://webportal.bangkok.go.th/public/user_files_editor/354/aboutcpud/2556/4law.pdf#page=1), [Gazette corrigendum](https://webportal.bangkok.go.th/public/user_files_editor/76/law/tk10.pdf#page=82).
+
+## D20 · Open space
+
+The four percentages and their bases match the source text for a wholly non-residential office. Y.10 requires **4% of total floor area**. Bangkok ordinance §52(2) requires **10% of plot area**. Ministerial Regulation No. 33 §6(2) sets **10% of plot area** for high-rise or extra-large non-residential buildings. Regulation No. 55 §33(2) sets **10% of the largest floor**. For a single building contained on its plot, the 4% of total floor area starts to exceed the plot minimum above **FAR 2.5**. The Y.10 clause requires at least half of qualifying open space to be permeable planting area. [2013 plan §17](https://webportal.bangkok.go.th/public/user_files_editor/354/aboutcpud/2556/4law.pdf#page=37), [Bangkok ordinance §52](https://webportal.bangkok.go.th/public/user_files_editor/58/2566/ITA/O04/ข้อบัญญัติ%20กทม%20%202544.pdf#page=15), [Regulation No. 33 §6](https://www.baanwan.go.th/www/file/law/file7.2.pdf#page=3), [Regulation No. 55 §33](https://www.padad.go.th/getimage/documents_file/documents_file_553_2024_9_6_781026.pdf).
+
+## D21 · Setbacks and front space
+
+Bangkok’s ordinance defines offices and commercial buildings separately. The commercial-building definition includes business services. Applying the commercial-building provisions to an office is a classification choice based on its use. Where that classification applies, §50’s road setback applies regardless of height, and §52(7) requires a connected, uncovered **2 m walkway behind the building**. A rear parcel setback can provide room for the walkway. A plan still needs to show that the route remains clear and connected. [Bangkok ordinance §§4(91), 4(106), 50 and 52(7)](https://webportal.bangkok.go.th/public/user_files_editor/58/2566/ITA/O04/ข้อบัญญัติ%20กทม%20%202544.pdf).
+
+Under §52(6), qualifying buildings that do not meet the public-road adjacency conditions need **6 m of front space up to three storeys** and **12 m above three storeys**. The space also has a minimum continuous length and needs an internal road connection to the public way. Section 53’s road-adjacency test includes a façade length greater than one eighth of the building perimeter and a distance of at most 20 m from the public road. [Bangkok ordinance §§52(6) and 53](https://webportal.bangkok.go.th/public/user_files_editor/58/2566/ITA/O04/ข้อบัญญัติ%20กทม%20%202544.pdf#page=15).
+
+## D22 · Parking
+
+Section 83(6) triggers office parking at **300 m² or more of combined workroom area**. The §83 final paragraph expressly includes item (6) in its calculation and excludes bathrooms, toilets, lifts, vaults and unoccupied document stores. Section 84(6) specifies **one space per 60 m² of building floor area**. The trigger and rate use different area definitions. For a large building, §84(16) uses the greater of **one space per 120 m² of building floor area** and the summed applicable use-based requirements. Section 85 governs the comparison and rounding by use. An office floor-area proxy that omits parking needs to be labeled as a modeling assumption. [Bangkok ordinance §§83–85](https://webportal.bangkok.go.th/public/user_files_editor/58/2566/ITA/O04/ข้อบัญญัติ%20กทม%20%202544.pdf#page=27).
+
+## D23 · Environmental impact assessment
+
+The July 2025 Gazette amendment expressly covers private offices. Under item 27.3, a wholly private-office building triggers EIA at **23 m or more** in height or **10,000 m² or more** in area within the same building. The area threshold here is inclusive, unlike the Y.10 office operating-area restriction. Item 27 also addresses qualifying uses occupying the entire building or at least 10,000 m² in aggregate, with item 27.4 covering the listed retail and private-office mixed uses. The EIA is submitted at construction permitting or the corresponding notification stage. [2025 Gazette amendment, item 27](https://ratchakitcha.soc.go.th/documents/77555.pdf#page=3).
