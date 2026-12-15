@@ -16,7 +16,7 @@ import { createScene, dispose } from './scene';
 import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, sideNearestRoad, useSnapshot } from './site';
 import { buildMassing } from './envelope';
 import { zone } from './rules/zone';
-import type { Analysis, Check, Design, Kind } from './engine/index.ts';
+import type { Analysis, Binding, Check, Design, Kind } from './engine/index.ts';
 import type { BuildingType } from './rules/types.ts';
 import type { Request } from './engine.worker.ts';
 
@@ -148,14 +148,28 @@ map.on('load', () => {
   const typeSelect = $('building-type') as HTMLSelectElement;
   const view = (): View => (document.querySelector('input[name=view]:checked') as HTMLInputElement).value as View;
 
-  // Latest request wins: a drag sends many, and only the newest answer is drawn.
+  // One request at a time. A drag makes about 60 a second and the engine answers about 15, so
+  // only the newest waits its turn. Every answer is drawn, so the 3D follows the pointer.
   const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
+  type Job = { request: Request; ring: LngLat[] };
+  let running: Job | undefined;
+  let next: Job | undefined;
   let seq = 0;
-  const pending = new globalThis.Map<number, LngLat[]>();
+  let clearedAt = 0;
+  function ask(job: Job) {
+    if (running) return void (next = job);
+    running = job;
+    worker.postMessage(job.request);
+  }
   worker.onmessage = ({ data }: MessageEvent<{ id: number; result: Result }>) => {
-    const ring = pending.get(data.id);
-    for (const k of pending.keys()) if (k <= data.id) pending.delete(k);
-    if (data.id !== seq || !ring) return;
+    const { ring } = running!;
+    running = undefined;
+    if (next) {
+      const job = next;
+      next = undefined;
+      ask(job);
+    }
+    if (data.id <= clearedAt) return; // The plot it describes has been removed.
     last = { ring, result: data.result };
     render();
   };
@@ -203,7 +217,7 @@ map.on('load', () => {
     });
   }
 
-  // Runs on every edit, including each frame of a drag, so it only measures and posts to the worker.
+  // Runs on every edit, including each frame of a drag, so it only measures and asks the worker.
   function update() {
     const ring = plotRing();
     if (ring) {
@@ -211,7 +225,7 @@ map.on('load', () => {
       $('plot-area').textContent = m2(area(local));
       $('plot-corners').textContent = String(ring.length);
       syncEdges(ring);
-      const req: Request = {
+      const request: Request = {
         id: ++seq,
         site: {
           plot: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
@@ -219,10 +233,10 @@ map.on('load', () => {
         },
         type: typeSelect.value as BuildingType,
       };
-      pending.set(req.id, ring);
-      worker.postMessage(req);
+      ask({ request, ring });
     } else {
-      seq++;
+      clearedAt = seq;
+      next = undefined;
       last = undefined;
       $('plot-area').textContent = '–';
       $('plot-corners').textContent = '–';
@@ -263,6 +277,17 @@ map.on('load', () => {
     three.repaint();
   }
 
+  function bindingHtml(b: Binding | null, far: number): string {
+    if (!b) return '';
+    if (!b.floorsShort) return `<p class="hint">Uses all the floor area the zone allows, to the nearest whole floor.</p>`;
+    const floors = (n: number) => `${n} more floor${n > 1 ? 's' : ''}`;
+    const rule = b.rule && `<strong>${esc(b.rule.label)}</strong> (${esc(b.rule.source)})`;
+    const why = !b.floorsFree ? `The rule that stops it: ${rule}.`
+      : 'Our own limit on how slim a building may be stops it first.' +
+        (rule ? ` After ${floors(b.floorsFree)}, a rule would: ${rule}.` : ' No rule does.');
+    return `<p class="hint">Stops at FAR ${far.toFixed(2)}. FAR ${zone.far.max} would take ${floors(b.floorsShort)} at this shape. ${why}</p>`;
+  }
+
   function designHtml(d: Design | null, a: Analysis): string {
     if (!d) return '<p class="verdict fail">No design of this kind fits this plot.</p>';
     const failed = d.checks.filter((c) => !c.pass).length;
@@ -283,6 +308,7 @@ map.on('load', () => {
         <dt>Open space</dt><dd>${m2(a.plotArea - d.footprint)}</dd>
         <dt>Parking</dt><dd>${d.parking.spaces} spaces, ${m2(d.parking.area)}</dd>
       </dl>
+      ${bindingHtml(d.binding, d.gfa / a.plotArea)}
       <ul class="checks">${rows}</ul>${notices}`;
   }
 

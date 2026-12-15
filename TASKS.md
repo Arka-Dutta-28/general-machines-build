@@ -81,3 +81,10 @@ Merge hazards:
 - Buildings: every building that reaches more than 0.5 m onto the plot is hidden, not only those whose centre is inside (D25). Test in `src/geo.test.ts`.
 - Offline copy: `public/data/osm-demo.geojson` (D24), built by `scripts/snapshot-osm.mjs`. Used when the style does not load in 10 s or three tile requests fail; the panel says so. If T1 moves the demo plot, rerun the script with the new box.
 - Checked in a separate headless Chrome (the shared Playwright profile was busy): mouse and touch (390 px), basemap down, tiles down. No console errors except the first three failed tiles when offline.
+
+### Drag fix and binding rule (Team, `agent/team`)
+- **Dragging.** The worker on `main` queued every drag frame and dropped all answers but the last. In headless Chrome, a 6 s drag drew 0 updates. `main.ts` now runs one request at a time and keeps only the newest waiting, so the 3D follows the pointer (138 updates in the same scripted drag).
+- **Binding rule.** Each passing design has `binding`: `rule` (the first to fail as floors are added), `floorsFree`, `floorsShort` and `broken` (all that fail at FAR 8). If `floorsFree` is above 0, our own slimness limit stops the design before any rule does. It keeps the design's shape, so it does not prove that no other building gets further. The page shows it as one sentence under the summary.
+- **D11.** `zone.ts` now has 2 m up to 9 m and 3 m above 9 m (MR 55 cl.50).
+- **Envelope.** Fixed the bug Codex found on a 55 x 11 m plot. Codex's nine tests pass here.
+- **Office.** Waiting for the lead's task. No values added.
