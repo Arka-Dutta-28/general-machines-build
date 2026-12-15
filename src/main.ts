@@ -325,6 +325,7 @@ map.on('load', () => {
     }
   }
 
+  let comparing = false; // both designs side by side, in place of one design's card or the rule list
   function render() {
     if (mass) three.scene.remove(mass.group), dispose(mass.group), (mass = undefined);
     const errors = $('errors');
@@ -367,10 +368,10 @@ map.on('load', () => {
     mass = buildMassing(a, view(), localFrame(last.ring[0]).toLocal);
     three.scene.add(mass.group);
     $('cuts').innerHTML = cutsHtml(a);
-    $('rules-section').hidden = view() !== 'envelope'; // a design shows its own checklist, whose rule rows light the same parts
+    $('rules-section').hidden = comparing || view() !== 'envelope'; // a design shows its own checklist, whose rule rows light the same parts
     $('legend-class-cap').hidden = !a.envelope.cuts.some((c) => c.kind === 'class-cap');
     if (picked && !a.envelope.cuts.some((c) => c.kind === picked)) picked = null; // the road no longer refuses a high-rise
-    $('design').innerHTML = view() === 'envelope' ? '' : designHtml(a.designs[view() as Kind], a);
+    $('design').innerHTML = comparing ? compareHtml(a) : view() === 'envelope' ? '' : designHtml(a.designs[view() as Kind], a);
     showRule();
   }
 
@@ -442,9 +443,38 @@ map.on('load', () => {
       (l.byRoad ? '' : ` FAR ${zone.far.max} would take ${l.floorsShort} more floor${l.floorsShort > 1 ? 's' : ''} at this shape.`) + '</p>';
   }
 
+  const verdict = (d: Design) => {
+    const failed = d.checks.filter((c) => !c.pass).length;
+    return d.pass ? 'Passes every check' : `${failed} check${failed > 1 ? 's' : ''} failed`;
+  };
+
+  /** Both designs side by side, each with a button that shows it in 3D (and hides it again). */
+  function compareHtml(a: Analysis): string {
+    const kinds: Kind[] = ['tower-on-podium', 'slab'];
+    const name = (k: Kind) => document.querySelector(`input[name=view][value="${k}"]`)!.nextElementSibling!.textContent!;
+    const head = kinds.map((k) => `<th scope="col">${name(k)}${a.designs[k] ? '' : '<small>Does not fit this plot</small>'}</th>`).join('');
+    // The buttons get a row of their own, so they line up when one name wraps.
+    const show = kinds.map((k) => `<td>${!a.designs[k] ? '' : view() === k
+      ? `<button type="button" data-show="${k}" aria-pressed="true">Shown in 3D</button>`
+      : `<button type="button" data-show="${k}" aria-pressed="false">Show in 3D</button>`}</td>`).join('');
+    const row = (label: string, value: (d: Design) => string) =>
+      `<tr><th scope="row">${label}</th>${kinds.map((k) => `<td>${a.designs[k] ? value(a.designs[k]!) : '–'}</td>`).join('')}</tr>`;
+    const limit = ({ limitedBy: l }: Design) => !l ? '–' : !l.floorsShort ? 'Nothing: it uses all the floor area allowed'
+      : `${esc(l.label)}${l.value === undefined ? '' : `, ${unit(l.value, l.unit)}`}<small>${esc(l.clause)}</small>`;
+    return `<table class="compare"><thead><tr><td></td>${head}</tr><tr><td></td>${show}</tr></thead><tbody>
+      ${row('Verdict', (d) => `<span class="${d.pass ? 'pass' : 'fail'}">${verdict(d)}</span>` +
+        (d.notChecked.length ? `<small>${d.notChecked.length} points not checked</small>` : ''))}
+      ${row('Floor area', (d) => m2(d.gfa))}
+      ${row('Floor area ratio', (d) => `${(d.gfa / a.plotArea).toFixed(2)} of ${zone.far.max}`)}
+      ${row('Height', (d) => h(d.height))}
+      ${row('Floors', (d) => String(d.floorAreas.length))}
+      ${row('Parking', (d) => `${d.parking.spaces} spaces`)}
+      ${row('Limited by', limit)}
+    </tbody></table>`;
+  }
+
   function designHtml(d: Design | null, a: Analysis): string {
     if (!d) return '<p class="verdict fail">No design of this kind fits this plot.</p>';
-    const failed = d.checks.filter((c) => !c.pass).length;
     const rows = d.checks.map((c) => {
       const isHeight = /height/i.test(c.id);
       const vs = c.actual === undefined ? '' :
@@ -457,7 +487,7 @@ map.on('load', () => {
       `<li class="open"><span class="mark">${n.assumed ? 'Assumed, not measured' : 'Not checked'}</span><span>${esc(n.label)}</span><span class="src">${esc(n.source)}</span></li>`).join('');
     const notices = d.notices.map((n) => `<p class="hint">${esc(n.text)} <em>${esc(n.source)}</em></p>`).join('');
     return `
-      <p class="verdict ${d.pass ? 'pass' : 'fail'}">${d.pass ? 'Passes every check' : `${failed} check${failed > 1 ? 's' : ''} failed`}${open ? `, ${d.notChecked.length} points not checked` : ''}</p>
+      <p class="verdict ${d.pass ? 'pass' : 'fail'}">${verdict(d)}${open ? `, ${d.notChecked.length} points not checked` : ''}</p>
       <dl class="summary">
         <dt>Height</dt><dd>${h(d.height)}</dd>
         <dt>Floor area</dt><dd>${m2(d.gfa)}</dd>
@@ -483,6 +513,17 @@ map.on('load', () => {
   typeSelect.addEventListener('change', update);
   stationBox.addEventListener('change', update);
   $('views').addEventListener('change', render);
+  $('compare').addEventListener('click', () => {
+    comparing = !comparing;
+    $('compare').setAttribute('aria-pressed', String(comparing));
+    render();
+  });
+  $('design').addEventListener('click', (e) => {
+    const k = ((e.target as Element).closest('[data-show]') as HTMLElement | null)?.dataset.show;
+    if (!k) return;
+    (document.querySelector(`input[name=view][value="${k === view() ? 'envelope' : k}"]`) as HTMLInputElement).checked = true;
+    render();
+  });
 
   // Map modes. At rest the plot is locked, so a drag pans the map. Every other mode shows a banner on
   // the map with its instruction and Cancel; Esc cancels too.
