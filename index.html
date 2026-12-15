@@ -8,77 +8,91 @@
   </head>
   <body>
     <div id="map"></div>
-    <aside id="panel">
-      <h1>What can I build here?</h1>
-      <p class="sub">A plot in Bangkok, checked against its zone.</p>
-      <p id="map-notice" class="notice" hidden></p>
+    <p id="status" class="status" role="status"><span class="spinner" aria-hidden="true"></span><span id="status-text">Loading the map</span></p>
 
-      <section>
-        <h2>Plot</h2>
-        <dl>
-          <dt>Area</dt>
-          <dd id="plot-area">–</dd>
-          <dt>Corners</dt>
-          <dd id="plot-corners">–</dd>
-        </dl>
-        <p id="hint" class="hint"></p>
-        <div class="row">
-          <button id="draw-new" type="button">Redraw plot</button>
-          <button id="remove-corner" type="button" aria-pressed="false">Remove corner</button>
-        </div>
-      </section>
+    <div id="panels">
+      <aside id="inputs" class="panel" aria-label="Plot, road and building">
+        <header>
+          <h1>What can I build here?</h1>
+          <p class="sub">A plot in Bangkok, checked against its zone.</p>
+        </header>
+        <p id="map-notice" class="notice" hidden></p>
 
-      <section>
-        <h2>Road and building</h2>
-        <label class="field">Side facing the road
-          <select id="road-edge"></select>
-        </label>
-        <button id="pick-road" type="button" aria-pressed="false">Pick the side on the map</button>
-        <p id="road-hint" class="hint"></p>
-        <label class="field">Road right-of-way, m
-          <input id="road-width" type="number" min="1" max="100" step="0.5" value="12" />
-        </label>
-        <p class="hint">Full public right-of-way, boundary to boundary. 12 m is a guess for a Bangkok soi; check the land office record.</p>
-        <label class="field">Building type
-          <select id="building-type">
-            <option value="condo">Condominium</option>
-            <option value="office">Office</option>
-            <option value="hotel">Hotel (not researched)</option>
-          </select>
-        </label>
-        <label class="check"><input id="near-station" type="checkbox" />
-          <span id="near-station-label">A mass-transit platform is within 500 m (assumed)</span></label>
-        <p class="hint">Not checked by the tool. Measure from the platform edge.</p>
-      </section>
+        <section>
+          <h2>Plot</h2>
+          <dl>
+            <dt>Area</dt>
+            <dd id="plot-area">–</dd>
+            <dt>Corners</dt>
+            <dd id="plot-corners">–</dd>
+          </dl>
+          <p id="hint" class="hint"></p>
+          <div class="row">
+            <button id="draw-new" type="button">Redraw plot</button>
+            <button id="remove-corner" type="button" aria-pressed="false">Remove corner</button>
+            <button id="finish-plot" type="button" hidden>Finish plot</button>
+          </div>
+        </section>
 
-      <section>
-        <h2>What the rules allow</h2>
-        <dl>
-          <dt>Zone</dt>
-          <dd id="zone-name">–</dd>
-          <dt>Max floor area</dt>
-          <dd id="max-gfa">–</dd>
-          <dt>Allowed space, tallest</dt>
-          <dd id="env-height">–</dd>
-          <dt>Max footprint</dt>
-          <dd id="max-footprint">–</dd>
-          <dt>Min open space</dt>
-          <dd id="min-open">–</dd>
-        </dl>
-        <p id="env-class" class="hint"></p>
-        <p id="errors" class="errors" hidden></p>
-      </section>
+        <section>
+          <h2>Road and building</h2>
+          <label class="field">Side facing the road
+            <select id="road-edge"></select>
+          </label>
+          <button id="pick-road" type="button" aria-pressed="false">Pick the side on the map</button>
+          <p id="road-hint" class="hint"></p>
+          <label class="field">Road right-of-way, m
+            <input id="road-width" type="number" min="1" max="100" step="0.5" value="12" />
+          </label>
+          <p class="hint">Full public right-of-way, boundary to boundary. 12 m is a guess for a Bangkok soi; check the land office record.</p>
+          <label class="field">Building type
+            <select id="building-type">
+              <option value="condo">Condominium</option>
+              <option value="office">Office</option>
+              <option value="hotel">Hotel (not researched)</option>
+            </select>
+          </label>
+          <label class="check"><input id="near-station" type="checkbox" />
+            <span id="near-station-label">A mass-transit platform is within 500 m (assumed)</span></label>
+          <p class="hint">Not checked by the tool. Measure from the platform edge.</p>
+        </section>
+      </aside>
 
-      <section>
-        <h2>Show</h2>
-        <div id="views" class="views" role="radiogroup">
-          <label><input type="radio" name="view" value="envelope" checked /> Allowed space</label>
-          <label><input type="radio" name="view" value="tower-on-podium" /> Tower on podium</label>
-          <label><input type="radio" name="view" value="slab" /> Slab</label>
-        </div>
-        <div id="design"></div>
-      </section>
-    </aside>
+      <aside id="results" class="panel" aria-label="What the rules allow" aria-live="polite">
+        <section>
+          <h2>What the rules allow</h2>
+          <p class="zone">Zone <span id="zone-name">–</span></p>
+          <dl class="stats">
+            <div class="lead"><dt>Max floor area</dt><dd id="max-gfa">–</dd></div>
+            <div><dt>Allowed space, tallest</dt><dd id="env-height">–</dd></div>
+            <div><dt>Max footprint</dt><dd id="max-footprint">–</dd></div>
+            <div><dt>Min open space</dt><dd id="min-open">–</dd></div>
+          </dl>
+          <p id="env-class" class="hint"></p>
+          <p id="errors" class="errors" hidden></p>
+        </section>
+
+        <section>
+          <h2>Show</h2>
+          <div id="views" class="views" role="radiogroup" aria-label="What to show in 3D">
+            <label><input type="radio" name="view" value="envelope" checked /><span>Allowed space</span></label>
+            <label><input type="radio" name="view" value="tower-on-podium" /><span>Tower on podium</span></label>
+            <label><input type="radio" name="view" value="slab" /><span>Slab</span></label>
+          </div>
+          <div id="design"></div>
+        </section>
+      </aside>
+    </div>
+
+    <div id="legend" class="legend" role="group" aria-label="Map key">
+      <ul>
+        <li><i class="sw plot"></i>Plot</li>
+        <li><i class="sw road"></i>Side facing the road</li>
+        <li><i class="sw space"></i>Allowed space</li>
+        <li id="legend-design" hidden><i class="sw mass"></i><span id="legend-design-name">Design</span></li>
+        <li><i class="sw existing"></i><span id="legend-existing">Existing buildings, OpenStreetMap</span></li>
+      </ul>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

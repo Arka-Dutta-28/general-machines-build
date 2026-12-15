@@ -48,6 +48,11 @@ const DEMO_PLOT: LngLat[] = [
 ];
 
 const $ = (id: string) => document.getElementById(id)!;
+/** The quiet label at the top of the map while something is loading or working; null hides it. */
+const status = (text: string | null) => {
+  $('status').hidden = text === null;
+  if (text) $('status-text').textContent = text;
+};
 
 // MapLibre finds its worker next to its own module, which bundling moves. Point it at the real file.
 setWorkerUrl(workerUrl);
@@ -62,6 +67,16 @@ const map = new Map({
   maxPitch: 75,
 });
 map.addControl(new NavigationControl({ visualizePitch: true }), 'bottom-right');
+// Centre the view in the part of the map the panels leave showing. On wide screens the two cards
+// are symmetric and #panels has no box (display: contents), so this pads nothing.
+const pad = () => {
+  const r = $('panels').getBoundingClientRect();
+  const sheet = r.width > innerWidth / 2; // phones: a sheet across the top; otherwise a column on the left
+  map.setPadding({ top: sheet ? r.bottom : 0, left: sheet ? 0 : r.right, bottom: 0, right: 0 });
+};
+pad();
+addEventListener('resize', pad);
+$('zone-name').textContent = zone.name;
 if (import.meta.env.DEV) Object.assign(window, { map }); // for poking at it from the console
 
 // If OpenFreeMap fails, show a plain ground with the OSM snapshot of the demo area that ships with the site.
@@ -71,6 +86,7 @@ const offline = (why: string) => {
   const notice = $('map-notice');
   notice.textContent = `${why} Showing an offline copy of OpenStreetMap around the demo plot.`;
   notice.hidden = false;
+  $('legend-existing').textContent = 'Existing buildings, OpenStreetMap (offline copy)';
 };
 const styleFailed = () => {
   if (basemap !== 'loading') return;
@@ -81,15 +97,18 @@ const styleFailed = () => {
 map.on('style.load', () => basemap === 'loading' && (basemap = 'ready'));
 map.on('error', (e) => {
   if (!map.getSource('snapshot')) console.error(e.error); // once offline, every missing tile would log
-  if (basemap === 'loading') styleFailed();
-  else if ((e as { sourceId?: string }).sourceId === 'openmaptiles' && ++tileErrors === 3 && !map.getSource('snapshot')) {
-    offline('The map tiles are not loading.');
+  if (basemap === 'loading') return styleFailed();
+  // An error without a tile is the source's own TileJSON failing: no tile will ever load, so go offline at once.
+  const { sourceId, tile } = e as { sourceId?: string; tile?: unknown };
+  if (sourceId === 'openmaptiles' && !map.getSource('snapshot') && (!tile || ++tileErrors === 3)) {
+    offline(tile ? 'The map tiles are not loading.' : 'The map server did not answer.');
     useSnapshot(map);
   }
 });
 setTimeout(styleFailed, 10_000);
 
 map.on('load', () => {
+  status('Checking the plot against the rules');
   if (basemap === 'failed') useSnapshot(map);
   else if (!map.getSource('snapshot')) addBuildings(map, 'openmaptiles');
   const three = createScene(map);
@@ -113,7 +132,13 @@ map.on('load', () => {
     modes: [
       new TerraDrawPolygonMode({
         validation: noSelfCrossing,
-        styles: { fillColor: '#0b7285', fillOpacity: 0.15, outlineColor: '#0b7285', outlineWidth: 2 },
+        // A click this close (px) to the first or the last corner closes the plot. The default, 40,
+        // closed plots whose corners were merely near each other.
+        pointerDistance: 10,
+        styles: {
+          fillColor: '#0b7285', fillOpacity: 0.15, outlineColor: '#0b7285', outlineWidth: 2,
+          closingPointWidth: 7, closingPointColor: '#ffffff', closingPointOutlineColor: '#0b7285', closingPointOutlineWidth: 2,
+        },
       }),
       new TerraDrawSelectMode({
         allowManualDeselection: false,
@@ -168,9 +193,11 @@ map.on('load', () => {
   let next: Job | undefined;
   let seq = 0;
   let clearedAt = 0;
+  let slow: ReturnType<typeof setTimeout> | undefined;
   function ask(job: Job) {
     if (running) return void (next = job);
     running = job;
+    slow ??= setTimeout(() => $('status').hidden && status('Recalculating'), 400);
     worker.postMessage(job.request);
   }
   worker.onmessage = ({ data }: MessageEvent<{ id: number; result: Result }>) => {
@@ -180,6 +207,10 @@ map.on('load', () => {
       const job = next;
       next = undefined;
       ask(job);
+    } else {
+      clearTimeout(slow);
+      slow = undefined;
+      status(null);
     }
     if (data.id <= clearedAt) return; // The plot it describes has been removed.
     last = { ring, result: data.result };
@@ -263,9 +294,10 @@ map.on('load', () => {
     if (mass) three.scene.remove(mass), dispose(mass), (mass = undefined);
     const errors = $('errors');
     const out = (id: string, text: string) => ($(id).textContent = text);
+    legend();
     if (!last || 'errors' in last.result) {
       for (const id of ['max-gfa', 'env-height', 'max-footprint', 'min-open']) out(id, '–');
-      out('env-class', '');
+      out('env-class', plotRing() ? '' : 'Draw a plot on the map to see what the rules allow.');
       errors.hidden = !last;
       errors.textContent = last && 'errors' in last.result ? last.result.errors.join(' ') : '';
       $('design').innerHTML = '';
@@ -290,6 +322,14 @@ map.on('load', () => {
     three.repaint();
   }
 
+  /** The map key lists the design only while one is shown, by the name on its view switch. */
+  function legend() {
+    const input = document.querySelector('input[name=view]:checked') as HTMLInputElement;
+    const shown = !!last && !('errors' in last.result) && view() !== 'envelope' && !!last.result.designs[view() as Kind];
+    $('legend-design').hidden = !shown;
+    $('legend-design-name').textContent = `Design: ${input.nextElementSibling!.textContent!.toLowerCase()}`;
+  }
+
   function limitHtml(l: LimitedBy | null, far: number): string {
     if (!l) return '';
     if (!l.floorsShort) return '<p class="hint">Uses all the floor area the zone allows, to the nearest whole floor.</p>';
@@ -304,9 +344,9 @@ map.on('load', () => {
     const rows = d.checks.map((c) => {
       const isHeight = /height/i.test(c.id);
       const vs = c.actual === undefined ? '' :
-        ` ${unit(c.actual, c.unit, isHeight)} ${c.compare === '<=' ? '≤' : '≥'} ${unit(c.limit!, c.unit, isHeight)}`;
+        `${unit(c.actual, c.unit, isHeight)} ${c.compare === '<=' ? '≤' : '≥'} ${unit(c.limit!, c.unit, isHeight)}`;
       return `<li class="${c.pass ? 'pass' : 'fail'}"><span class="mark">${c.pass ? 'Pass' : 'Fail'}</span>` +
-        `${esc(c.label)}${vs}<span class="src">${esc(c.source)}</span></li>`;
+        `<span>${esc(c.label)}</span><span class="vs">${vs}</span><span class="src">${esc(c.source)}</span></li>`;
     }).join('');
     const notices = d.notices.map((n) => `<p class="hint">${esc(n.text)} <em>${esc(n.source)}</em></p>`).join('');
     return `
@@ -393,7 +433,18 @@ map.on('load', () => {
     }
   });
 
+  const drawing = (on: boolean) => {
+    $('finish-plot').hidden = !on;
+    buttons.remove.hidden = on;
+  };
+  // Finish closes the plot the way the Enter key does in terra-draw, so a tap on a phone need not hit the first corner.
+  $('finish-plot').addEventListener('click', () => {
+    map.getCanvas().dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+    if (plotId === undefined) hint('Place at least three corners, then press Finish plot.');
+  });
+
   function selectPlot(id: string | number) {
+    drawing(false);
     plotId = id;
     draw.setMode('select');
     draw.selectFeature(id);
@@ -424,7 +475,8 @@ map.on('load', () => {
     update();
     hideBuildingsOn(map, null);
     draw.setMode('polygon');
-    hint('Click to place each corner. Click the first corner again to close the plot.');
+    drawing(true);
+    hint('Click or tap each corner in turn. To close the plot, click the first corner again or press Finish plot.');
   });
 
   const id = draw.getFeatureId();
@@ -437,6 +489,4 @@ map.on('load', () => {
     },
   ]);
   selectPlot(id);
-
-  $('zone-name').textContent = zone.name;
 });
