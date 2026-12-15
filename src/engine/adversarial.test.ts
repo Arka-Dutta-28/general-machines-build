@@ -134,3 +134,23 @@ for (const { name, ring } of invalidOutlines) {
     assert.match(result.errors.join(' '), /cross|intersect|overlap|touch/i)
   })
 }
+
+test('road width extremes reject 0 m and accept 100 m', () => {
+  const ring = rectangle(40, 40)
+  const noRoad = run(ring, [{ edge: 0, width: 0 }])
+  assert.ok('errors' in noRoad)
+  assert.match(noRoad.errors.join(' '), /road width/i)
+
+  const wideRoad = valid(ring, [{ edge: 0, width: 100 }])
+  assert.ok(wideRoad.envelope.height > 200)
+  assert.ok(wideRoad.envelope.height < 268)
+  assert.ok(Object.values(wideRoad.designs).every(design => design?.pass))
+})
+
+test('huge parcel: the 12 m access road caps the reported floor area at 30,000 m²', () => {
+  const result = valid(rectangle(650, 650))
+  near(result.plotArea, 422_500)
+  assert.equal(result.envelope.assumes.gfa, 30_000)
+  assert.ok(Object.values(result.designs).every(design => design?.pass && design.gfa <= 30_000))
+  near(result.limits.maxFloorArea, 30_000)
+})
