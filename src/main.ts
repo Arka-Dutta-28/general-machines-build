@@ -81,9 +81,11 @@ const styleFailed = () => {
 map.on('style.load', () => basemap === 'loading' && (basemap = 'ready'));
 map.on('error', (e) => {
   if (!map.getSource('snapshot')) console.error(e.error); // once offline, every missing tile would log
-  if (basemap === 'loading') styleFailed();
-  else if ((e as { sourceId?: string }).sourceId === 'openmaptiles' && ++tileErrors === 3 && !map.getSource('snapshot')) {
-    offline('The map tiles are not loading.');
+  if (basemap === 'loading') return styleFailed();
+  // An error without a tile is the source's own TileJSON failing: no tile will ever load, so go offline at once.
+  const { sourceId, tile } = e as { sourceId?: string; tile?: unknown };
+  if (sourceId === 'openmaptiles' && !map.getSource('snapshot') && (!tile || ++tileErrors === 3)) {
+    offline(tile ? 'The map tiles are not loading.' : 'The map server did not answer.');
     useSnapshot(map);
   }
 });
@@ -113,7 +115,13 @@ map.on('load', () => {
     modes: [
       new TerraDrawPolygonMode({
         validation: noSelfCrossing,
-        styles: { fillColor: '#0b7285', fillOpacity: 0.15, outlineColor: '#0b7285', outlineWidth: 2 },
+        // A click this close (px) to the first or the last corner closes the plot. The default, 40,
+        // closed plots whose corners were merely near each other.
+        pointerDistance: 10,
+        styles: {
+          fillColor: '#0b7285', fillOpacity: 0.15, outlineColor: '#0b7285', outlineWidth: 2,
+          closingPointWidth: 7, closingPointColor: '#ffffff', closingPointOutlineColor: '#0b7285', closingPointOutlineWidth: 2,
+        },
       }),
       new TerraDrawSelectMode({
         allowManualDeselection: false,
@@ -393,7 +401,18 @@ map.on('load', () => {
     }
   });
 
+  const drawing = (on: boolean) => {
+    $('finish-plot').hidden = !on;
+    buttons.remove.hidden = on;
+  };
+  // Finish closes the plot the way the Enter key does in terra-draw, so a tap on a phone need not hit the first corner.
+  $('finish-plot').addEventListener('click', () => {
+    map.getCanvas().dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+    if (plotId === undefined) hint('Place at least three corners, then press Finish plot.');
+  });
+
   function selectPlot(id: string | number) {
+    drawing(false);
     plotId = id;
     draw.setMode('select');
     draw.selectFeature(id);
@@ -424,7 +443,8 @@ map.on('load', () => {
     update();
     hideBuildingsOn(map, null);
     draw.setMode('polygon');
-    hint('Click to place each corner. Click the first corner again to close the plot.');
+    drawing(true);
+    hint('Click or tap each corner in turn. To close the plot, click the first corner again or press Finish plot.');
   });
 
   const id = draw.getFeatureId();
