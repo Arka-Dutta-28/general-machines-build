@@ -393,7 +393,7 @@ h3 {
 
 .checks .pass .mark { color: var(--pass); }
 .checks .fail .mark { color: var(--fail); }
-/* "Not checked" is too wide for the mark column, so it sits above its text. */
+/* "Not checked" and "Assumed, not measured" are too wide for the mark column, so they sit above their text. */
 .checks .open .mark { grid-area: auto / 1 / auto / -1; color: var(--muted); }
 .checks .open :not(.mark) { grid-column: 2 / -1; }
 

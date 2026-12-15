@@ -410,7 +410,7 @@ map.on('load', () => {
         `<span>${esc(c.label)}</span><span class="vs">${vs}</span><span class="src">${esc(c.source)}</span></li>`;
     }).join('');
     const open = d.notChecked.map((n) =>
-      `<li class="open"><span class="mark">Not checked</span><span>${esc(n.label)}</span><span class="src">${esc(n.source)}</span></li>`).join('');
+      `<li class="open"><span class="mark">${n.assumed ? 'Assumed, not measured' : 'Not checked'}</span><span>${esc(n.label)}</span><span class="src">${esc(n.source)}</span></li>`).join('');
     const notices = d.notices.map((n) => `<p class="hint">${esc(n.text)} <em>${esc(n.source)}</em></p>`).join('');
     return `
       <p class="verdict ${d.pass ? 'pass' : 'fail'}">${d.pass ? 'Passes every check' : `${failed} check${failed > 1 ? 's' : ''} failed`}${open ? `, ${d.notChecked.length} points not checked` : ''}</p>

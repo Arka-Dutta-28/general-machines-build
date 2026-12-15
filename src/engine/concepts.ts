@@ -69,8 +69,8 @@ export interface Concept {
   floorAreas: { floor: number; elevation: number; area: number; parking: number }[]
   parking: { spaces: number; area: number; source: string }
   notices: { text: string; source: string }[]
-  /** Conditions of a rule on the checklist that the tool cannot measure. They are not passes. */
-  notChecked: { label: string; source: string }[]
+  /** Conditions the tool does not measure. They are not passes. `assumed`: the design takes it as met. */
+  notChecked: { label: string; source: string; assumed: boolean }[]
   gfa: number
   footprint: number
   height: number
@@ -256,7 +256,13 @@ function finish(site: LocalSite, rules: ZoneRules, kind: Kind, type: BuildingTyp
   const needsFront = checks.some((c) => c.id === 'front-space' && c.source === front.source)
   return {
     kind, volumes, floorAreas, checks,
-    notChecked: needsFront ? front.notChecked.map((label) => ({ label, source: front.source })) : [],
+    notChecked: [
+      ...(needsFront ? front.notChecked.map((label) => ({ label, source: front.source, assumed: false })) : []),
+      // A tall and large building meets the same clause twice. Show it once.
+      ...rules.assumed.filter((r) => applies(r.when, facts))
+        .filter((r, i, all) => all.findIndex((s) => s.text === r.text) === i)
+        .map((r) => ({ label: r.text, source: r.source, assumed: true })),
+    ],
     gfa, height,
     parking: { spaces, area: spaces * DESIGN.parkingArea, source: demand?.r.source ?? 'No parking rule applies at this size' },
     notices: [
