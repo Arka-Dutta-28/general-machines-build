@@ -16,6 +16,8 @@ export interface When {
   gfaFrom?: number
   /** Total floor area > this. */
   gfaOver?: number
+  /** This many storeys or more. Use 3 for "the third storey up" and for "more than 2 storeys". */
+  floorsFrom?: number
 }
 
 export interface ZoneRules {
@@ -62,13 +64,16 @@ export interface ZoneRules {
     orStationWithin?: { metres: number; source: string }
   }[]
   /**
-   * A clear space in front, along `shareOfPerimeter` of the building. A tier applies when the
-   * building has more than `floorsOver` floors or is taller than `heightOver`; the deepest wins.
-   * Not needed when more than `exemptShare` of the perimeter faces the road within `exemptWithin`.
+   * A clear space in front, along `shareOfPerimeter` of the building. The deepest tier that applies
+   * wins. Not needed when more than `exemptShare` of the perimeter faces the road within
+   * `exemptWithin`, nor for a building in `exemptAway` that stands farther than that from every road.
+   * `notChecked` lists conditions on the space that the tool cannot measure.
    */
   frontSpace: {
-    tiers: { floorsOver: number; heightOver?: number; depth: number }[]
+    tiers: { when: When; depth: number }[]
     shareOfPerimeter: number; exemptShare: number; exemptWithin: number; source: string; exemptSource: string
+    exemptAway: { types: BuildingType[]; maxFloors: number }
+    notChecked: string[]
   }
   /** The rule that asks for the most spaces wins. `excludesParking`: cars' own floor area does not count. */
   parking: { when: When; floorAreaPerSpace: number; excludesParking?: boolean; source: string }[]

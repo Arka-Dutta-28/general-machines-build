@@ -15,7 +15,8 @@ export interface Site {
   nearStation?: boolean
 }
 
-export interface Facts { type: BuildingType; height: number; gfa: number }
+/** `floors` counts storeys above ground. */
+export interface Facts { type: BuildingType; height: number; gfa: number; floors: number }
 
 /** A validated site in local metres. */
 export interface LocalSite {
@@ -76,7 +77,8 @@ export const applies = (w: When, f: Facts): boolean =>
   (w.heightFrom === undefined || f.height >= w.heightFrom) &&
   (w.heightOver === undefined || f.height > w.heightOver) &&
   (w.gfaFrom === undefined || f.gfa >= w.gfaFrom) &&
-  (w.gfaOver === undefined || f.gfa > w.gfaOver)
+  (w.gfaOver === undefined || f.gfa > w.gfaOver) &&
+  (w.floorsFrom === undefined || f.floors >= w.floorsFrom)
 
 export interface Limit { metres: number; source: string }
 const strictest = (list: Limit[]): Limit =>
@@ -163,7 +165,10 @@ export function buildingClasses(site: LocalSite, rules: ZoneRules, type: Buildin
   }
   const heights = caps(Infinity, (w) => w.heightFrom, (w) => w.heightOver)
   const gfas = caps(rules.far.max * site.area, (w) => w.gfaFrom, (w) => w.gfaOver)
-  return heights.flatMap((height) => gfas.map((gfa) => ({ type, height, gfa })))
+  const storeys = [...new Set([Infinity, ...whens.flatMap((w) => (w.floorsFrom ? [w.floorsFrom - 1] : []))])]
+  return heights.flatMap((height) => gfas.flatMap((gfa) => storeys.map((floors) => ({ type, height, gfa, floors }))))
+    // Fewer storeys are worth a class of their own only where they bring the building closer to its neighbours.
+    .filter((f) => f.floors === Infinity || sideSetback(rules, f).metres < sideSetback(rules, { ...f, floors: Infinity }).metres)
 }
 
 export const isAllowed = (site: LocalSite, rules: ZoneRules, f: Facts) =>
@@ -220,7 +225,7 @@ export interface AccessCap { minRoadWidth: number; minFrontage: number; orStatio
 /** The road rule that keeps a building at `gfa` from being any larger, or null when none does. */
 export function accessCap(site: LocalSite, rules: ZoneRules, type: BuildingType, gfa: number): AccessCap | null {
   if (gfa >= rules.far.max * site.area - 0.01) return null
-  const hit = roadAccess(site, rules, { type, height: 0, gfa: gfa + 0.02 }).find((a) => !a.pass)
+  const hit = roadAccess(site, rules, { type, height: 0, floors: 1, gfa: gfa + 0.02 }).find((a) => !a.pass)
   return hit ? {
     minRoadWidth: hit.rule.minRoadWidth, minFrontage: hit.rule.minFrontage,
     orStationWithin: hit.rule.orStationWithin?.metres, source: hit.rule.source,

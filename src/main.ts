@@ -329,7 +329,7 @@ map.on('load', () => {
     // Only name a stricter class when one is left: "of any height" with the zone's full floor area is already the strictest.
     const more = [Number.isFinite(f.height) && 'taller', f.gfa < a.limits.zoneFloorArea - 1e-6 && 'larger'].filter(Boolean).join(' or ');
     out('env-class',
-      `Setbacks assume a building ${Number.isFinite(f.height) ? `up to ${h(f.height)} tall` : 'of any height'} with up to ${m2(f.gfa)} of floor area.` +
+      `Setbacks assume a building ${Number.isFinite(f.height) ? `up to ${h(f.height)} tall` : 'of any height'}${Number.isFinite(f.floors) ? ` and ${f.floors} storeys` : ''} with up to ${m2(f.gfa)} of floor area.` +
       (more ? ` A ${more} building falls into a stricter class (high-rise from 23 m, extra-large from 10,000 m²).` : ''));
 
     three.setOrigin(last.ring[0]);
@@ -422,9 +422,11 @@ map.on('load', () => {
       return `<li class="${c.pass ? 'pass' : 'fail'}" ${rule ? rowOf(rule) : ''}><span class="mark">${c.pass ? 'Pass' : 'Fail'}</span>` +
         `<span>${esc(c.label)}</span><span class="vs">${vs}</span><span class="src">${esc(c.source)}</span></li>`;
     }).join('');
+    const open = d.notChecked.map((n) =>
+      `<li class="open"><span class="mark">Not checked</span><span>${esc(n.label)}</span><span class="src">${esc(n.source)}</span></li>`).join('');
     const notices = d.notices.map((n) => `<p class="hint">${esc(n.text)} <em>${esc(n.source)}</em></p>`).join('');
     return `
-      <p class="verdict ${d.pass ? 'pass' : 'fail'}">${d.pass ? 'Passes every check' : `${failed} check${failed > 1 ? 's' : ''} failed`}</p>
+      <p class="verdict ${d.pass ? 'pass' : 'fail'}">${d.pass ? 'Passes every check' : `${failed} check${failed > 1 ? 's' : ''} failed`}${open ? `, ${d.notChecked.length} points not checked` : ''}</p>
       <dl class="summary">
         <dt>Height</dt><dd>${h(d.height)}</dd>
         <dt>Floor area</dt><dd>${m2(d.gfa)}</dd>
@@ -435,7 +437,7 @@ map.on('load', () => {
       </dl>
       ${limitHtml(d.limitedBy, d.gfa / a.plotArea)}
       ${floorTable(d, a.plotArea, a.envelope.assumes.type)}
-      <ul class="checks">${rows}</ul>${notices}`;
+      <ul class="checks">${rows}${open}</ul>${notices}`;
   }
 
   const pickRoad = (i: number) => {
