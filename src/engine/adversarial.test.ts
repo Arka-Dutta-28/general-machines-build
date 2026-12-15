@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { analyse, projection, type Site } from './index.ts'
+import { localFrame } from '../geo.ts'
+import { analyse, type Site } from './index.ts'
 import { zone } from '../rules/zone.ts'
 
 type Point = [number, number]
 
-const { toLngLat, toLocal } = projection([100.56, 13.74])
+const { toLngLat, toLocal } = localFrame([100.56, 13.74])
 const primaryRoad = [{ edge: 0, width: 12 }]
 const rectangle = (width: number, depth: number): Point[] =>
   [[0, 0], [width, 0], [width, depth], [0, depth]]

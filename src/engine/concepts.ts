@@ -39,19 +39,19 @@ export interface Check {
   compare?: '<=' | '>='
   unit?: 'm' | 'm²' | 'x' | '%'
 }
-/** Why a design stops short of the zone's floor area ratio. */
-export interface Binding {
-  /** The first rule that fails as floors are added. Null when only our design choices stop it. */
-  rule: Check | null
-  /**
-   * Floors that could be added before `rule` fails. Above 0, our design choices (how slim a
-   * building may be) stop this design before the law does.
-   */
-  floorsFree: number
-  /** Every rule that fails by the time the design reaches the zone's ratio. */
-  broken: Check[]
+/** What stops a design from reaching the zone's floor area ratio. */
+export interface LimitedBy {
+  label: string
+  clause: string
+  /** The limit itself, in `unit`. */
+  value?: number
+  unit?: Check['unit']
+  /** False when our own design choices stop the design before any rule does. */
+  isRule: boolean
   /** Floors still missing on each tower or slab, at the same shape. 0 when the ratio is used up. */
   floorsShort: number
+  /** Every rule that fails by the time the design reaches the zone's ratio. */
+  broken: Check[]
 }
 export interface Concept {
   kind: Kind
@@ -66,7 +66,7 @@ export interface Concept {
   checks: Check[]
   pass: boolean
   /** Null for a design that fails: its failing rows say why. */
-  binding: Binding | null
+  limitedBy: LimitedBy | null
 }
 
 const topOf = (v: Volume) => v.base + v.floors * v.floorHeight
@@ -98,12 +98,14 @@ function frontShares(site: LocalSite, ring: Ring, within: number, depth: number)
   return { nearRoad: nearRoad / total, clear: clear / total }
 }
 
-/** The front space rule for a building with this outline on the ground. */
-function frontSpace(site: LocalSite, rules: ZoneRules, ring: Ring) {
+/** The front space rule for a building with this outline on the ground. Null when it is too low to need one. */
+function frontSpace(site: LocalSite, rules: ZoneRules, ring: Ring, floors: number, height: number) {
   const r = rules.frontSpace
-  const { nearRoad, clear } = frontShares(site, ring, r.exemptWithin, r.depth)
+  const depth = Math.max(0, ...r.tiers.filter((t) => floors > t.floorsOver || height > (t.heightOver ?? Infinity)).map((t) => t.depth))
+  if (!depth) return null
+  const { nearRoad, clear } = frontShares(site, ring, r.exemptWithin, depth)
   const exempt = nearRoad > r.exemptShare
-  return { nearRoad, clear, exempt, pass: exempt || clear >= r.shareOfPerimeter }
+  return { depth, nearRoad, clear, exempt, pass: exempt || clear >= r.shareOfPerimeter }
 }
 
 /**
@@ -144,6 +146,11 @@ export function checkDesign(site: LocalSite, rules: ZoneRules, type: BuildingTyp
   if (site.sides.length)
     checks.push(atLeast('side-setback', 'Setback from other boundaries', nearest(site.sides), side.metres, 'm', side.source))
 
+  // Measured to the nearest boundary of any kind, which is never farther than the rear one.
+  for (const r of rules.sideSetback)
+    if (r.ownRow && site.sides.length && applies(r.when, facts))
+      checks.push(atLeast(`side-${r.ownRow}`, r.ownRow, nearest(site.sides), r.metres, 'm', r.source))
+
   // Each part has its own limit. Report the one with the least room.
   const [tight] = volumes
     .map((v) => ({ actual: topOf(v), limit: roadHeightLimit(site, rules, v.ring) }))
@@ -151,7 +158,11 @@ export function checkDesign(site: LocalSite, rules: ZoneRules, type: BuildingTyp
   checks.push(atMost('road-height', 'Height against road width, at the tightest point', tight.actual, tight.limit, 'm',
     rules.roadHeight.source, TOL * rules.roadHeight.ratio))
 
-  roadAccess(site, rules, facts).forEach(({ rule, frontage, pass }, i) => {
+  roadAccess(site, rules, facts).forEach(({ rule, frontage, station, pass }, i) => {
+    if (station) {
+      checks.push({ id: `station-${i}`, label: `Within ${station.metres} m of a station (assumed)`, pass, source: station.source })
+      return
+    }
     const widest = Math.max(...site.roads.map((r) => r.width))
     checks.push(
       atLeast(`road-width-${i}`, 'Road wide enough for this size', widest, rule.minRoadWidth, 'm', rule.source, 0),
@@ -162,39 +173,37 @@ export function checkDesign(site: LocalSite, rules: ZoneRules, type: BuildingTyp
   const front = rules.frontSpace
   // Parts stack, so count the floors that start at different heights.
   const floors = new Set(volumes.flatMap((v) => Array.from({ length: v.floors }, (_, i) => v.base + i * v.floorHeight))).size
-  if (floors > front.floorsOver) {
-    const { nearRoad, clear, exempt } = frontSpace(site, rules, ground[0].ring)
-    checks.push(exempt
-      ? atLeast('front-space', `Building faces the road, so no ${front.depth} m front space is needed`, 100 * nearRoad, 100 * front.exemptShare, '%', front.exemptSource)
-      : atLeast('front-space', `${front.depth} m clear space in front, as a share of the perimeter`, 100 * clear, 100 * front.shareOfPerimeter, '%', front.source))
-  }
+  const space = frontSpace(site, rules, ground[0].ring, floors, height)
+  if (space)
+    checks.push(space.exempt
+      ? atLeast('front-space', `Building faces the road, so no ${space.depth} m front space is needed`, 100 * space.nearRoad, 100 * front.exemptShare, '%', front.exemptSource)
+      : atLeast('front-space', `${space.depth} m clear space in front, as a share of the perimeter`, 100 * space.clear, 100 * front.shareOfPerimeter, '%', front.source))
   // A tall and large building meets the same clause twice. Show it once.
   return checks.filter((c, i) =>
     checks.findIndex((d) => d.label === c.label && d.limit === c.limit && d.source === c.source) === i)
 }
 
 /**
- * Add floors to the design until it reaches the zone's ratio, and see which rule gives way
- * first. It moves nothing, so it explains this design and not every possible building.
+ * Add a floor to the finished design and see which rule gives way. It keeps the design's shape,
+ * so it explains this design and not every possible building.
  */
-function findBinding(site: LocalSite, rules: ZoneRules, type: BuildingType, volumes: Volume[]): Binding {
+function limitedBy(site: LocalSite, rules: ZoneRules, type: BuildingType, volumes: Volume[]): LimitedBy {
   const top = Math.max(...volumes.map((v) => v.base))
-  const taller = (n: number) => volumes.map((v) => (v.base === top ? { ...v, floors: v.floors + n } : v))
-  const failed = (n: number) => checkDesign(site, rules, type, taller(n)).filter((c) => !c.pass)
+  const failed = (n: number) =>
+    checkDesign(site, rules, type, volumes.map((v) => (v.base === top ? { ...v, floors: v.floors + n } : v)))
+      .filter((c) => !c.pass)
   const gfa = volumes.reduce((s, v) => s + v.floors * area([v.ring]), 0)
   const perFloor = volumes.filter((v) => v.base === top).reduce((s, v) => s + area([v.ring]), 0)
   const floorsShort = Math.max(0, Math.floor((rules.far.max * site.area - gfa) / perFloor + 1e-6))
+  const broken = floorsShort ? failed(floorsShort) : []
 
   // One floor can break several rules. Name the ratio first, then the road: no redesign can fix it.
   const order = ['far', 'road-width', 'frontage', 'road-height']
   const rank = (c: Check) => (order.findIndex((id) => c.id.startsWith(id)) + order.length + 1) % (order.length + 1)
-  let rule: Check | null = null
-  let floorsFree = 0
-  while (!rule && floorsFree < Math.max(1, floorsShort)) {
-    rule = failed(floorsFree + 1).sort((a, b) => rank(a) - rank(b))[0] ?? null
-    if (!rule) floorsFree++
-  }
-  return { rule, floorsFree, floorsShort, broken: floorsShort ? failed(floorsShort) : [] }
+  const rule = failed(1).sort((a, b) => rank(a) - rank(b))[0]
+  return rule
+    ? { label: rule.label, clause: rule.source, value: rule.limit, unit: rule.unit, isRule: true, floorsShort, broken }
+    : { label: 'Our own limits on the shape, such as how slim a building may be', clause: 'Design choice, not law', isRule: false, floorsShort, broken }
 }
 
 function finish(site: LocalSite, rules: ZoneRules, kind: Kind, type: BuildingType, volumes: Volume[]): Concept {
@@ -209,8 +218,11 @@ function finish(site: LocalSite, rules: ZoneRules, kind: Kind, type: BuildingTyp
   const height = Math.max(...volumes.map(topOf))
   const facts: Facts = { type, height, gfa }
 
-  const rule = rules.parking.filter((r) => applies(r.when, facts)).sort((x, y) => x.floorAreaPerSpace - y.floorAreaPerSpace)[0]
-  const spaces = rule ? Math.ceil(gfa / rule.floorAreaPerSpace) : 0
+  // When the cars' own floor does not count, each space uses up its share of floor plus its own area.
+  const [demand] = rules.parking.filter((r) => applies(r.when, facts))
+    .map((r) => ({ r, n: Math.ceil(gfa / (r.floorAreaPerSpace + (r.excludesParking ? DESIGN.parkingArea : 0)) - 1e-9) }))
+    .sort((x, y) => y.n - x.n)
+  const spaces = demand?.n ?? 0
   // Cars fill the building from the ground up.
   let left = spaces * DESIGN.parkingArea
   for (const f of floorAreas) left -= f.parking = Math.min(left, f.area)
@@ -220,11 +232,16 @@ function finish(site: LocalSite, rules: ZoneRules, kind: Kind, type: BuildingTyp
   return {
     kind, volumes, floorAreas, checks,
     gfa, height,
-    parking: { spaces, area: spaces * DESIGN.parkingArea, source: rule?.source ?? 'No parking rule applies at this size' },
-    notices: rules.notices.filter((n) => applies(n.when, facts)).map(({ text, source }) => ({ text, source })),
+    parking: { spaces, area: spaces * DESIGN.parkingArea, source: demand?.r.source ?? 'No parking rule applies at this size' },
+    notices: [
+      ...roadAccess(site, rules, facts).flatMap(({ rule, station }) =>
+        station ? [{ text: `Assumed: the plot is within ${station.metres} m of a station, measured from the platform edge.`, source: station.source }]
+          : rule.confirm ? [{ text: rule.confirm, source: rule.source }] : []),
+      ...rules.notices.filter((n) => applies(n.when, facts)).map(({ text, source }) => ({ text, source })),
+    ].filter((n, i, all) => all.findIndex((m) => m.text === n.text) === i),
     footprint: area(volumes.filter((v) => v.base === 0).map((v) => v.ring)),
     pass,
-    binding: pass ? findBinding(site, rules, type, volumes) : null,
+    limitedBy: pass ? limitedBy(site, rules, type, volumes) : null,
   }
 }
 
@@ -281,7 +298,7 @@ function massing(site: LocalSite, rules: ZoneRules, kind: Kind, cls: Facts, angl
         const free = podium ? intersection(r, [podium.ring]) : r
         for (const angle of angles) {
           const rings = pack(free, count, plate[0], plate[1], angle, DESIGN.towerGap)
-          if (rings && (podium || floors <= rules.frontSpace.floorsOver || frontSpace(site, rules, rings[0]).pass)) return rings
+          if (rings && (podium || (frontSpace(site, rules, rings[0], floors, floors * fh)?.pass ?? true))) return rings
         }
         return null
       }

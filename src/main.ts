@@ -16,7 +16,7 @@ import { createScene, dispose } from './scene';
 import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, sideNearestRoad, useSnapshot } from './site';
 import { buildMassing } from './envelope';
 import { zone } from './rules/zone';
-import type { Analysis, Binding, Check, Design, Kind } from './engine/index.ts';
+import type { Analysis, Check, Design, Kind, LimitedBy } from './engine/index.ts';
 import type { BuildingType } from './rules/types.ts';
 import type { Request } from './engine.worker.ts';
 
@@ -277,15 +277,12 @@ map.on('load', () => {
     three.repaint();
   }
 
-  function bindingHtml(b: Binding | null, far: number): string {
-    if (!b) return '';
-    if (!b.floorsShort) return `<p class="hint">Uses all the floor area the zone allows, to the nearest whole floor.</p>`;
-    const floors = (n: number) => `${n} more floor${n > 1 ? 's' : ''}`;
-    const rule = b.rule && `<strong>${esc(b.rule.label)}</strong> (${esc(b.rule.source)})`;
-    const why = !b.floorsFree ? `The rule that stops it: ${rule}.`
-      : 'Our own limit on how slim a building may be stops it first.' +
-        (rule ? ` After ${floors(b.floorsFree)}, a rule would: ${rule}.` : ' No rule does.');
-    return `<p class="hint">Stops at FAR ${far.toFixed(2)}. FAR ${zone.far.max} would take ${floors(b.floorsShort)} at this shape. ${why}</p>`;
+  function limitHtml(l: LimitedBy | null, far: number): string {
+    if (!l) return '';
+    if (!l.floorsShort) return '<p class="hint">Uses all the floor area the zone allows, to the nearest whole floor.</p>';
+    const value = l.value === undefined ? '' : `, ${unit(l.value, l.unit)}`;
+    return `<p class="hint">Stops at FAR ${far.toFixed(2)}: <strong>${esc(l.label)}</strong>${value} (${esc(l.clause)}). ` +
+      `FAR ${zone.far.max} would take ${l.floorsShort} more floor${l.floorsShort > 1 ? 's' : ''} at this shape.</p>`;
   }
 
   function designHtml(d: Design | null, a: Analysis): string {
@@ -308,7 +305,7 @@ map.on('load', () => {
         <dt>Open space</dt><dd>${m2(a.plotArea - d.footprint)}</dd>
         <dt>Parking</dt><dd>${d.parking.spaces} spaces, ${m2(d.parking.area)}</dd>
       </dl>
-      ${bindingHtml(d.binding, d.gfa / a.plotArea)}
+      ${limitHtml(d.limitedBy, d.gfa / a.plotArea)}
       <ul class="checks">${rows}</ul>${notices}`;
   }
 

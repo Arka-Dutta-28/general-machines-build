@@ -215,15 +215,3 @@ export function extendPast(from: Pt, to: Pt, plot: Ring): Pt {
   }
   return inside(at(t / 2), [plot]) ? to : at(t)
 }
-
-/** Flat-earth metres around an origin, from WGS84. Error over a 500 m plot is under 1 cm. */
-export function projection([lng0, lat0]: Pt) {
-  const s = Math.sin((lat0 * Math.PI) / 180)
-  const k = 1 - 0.00669437999014 * s * s
-  const perLat = ((Math.PI / 180) * 6378137 * (1 - 0.00669437999014)) / k ** 1.5
-  const perLng = ((Math.PI / 180) * 6378137 * Math.cos((lat0 * Math.PI) / 180)) / Math.sqrt(k)
-  return {
-    toLocal: ([lng, lat]: number[]): Pt => [(lng - lng0) * perLng, (lat - lat0) * perLat],
-    toLngLat: ([x, y]: Pt): Pt => [lng0 + x / perLng, lat0 + y / perLat],
-  }
-}

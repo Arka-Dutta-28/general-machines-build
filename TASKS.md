@@ -15,7 +15,7 @@ Take one: put your name in Owner, work on branch `agent/<name>` in your own work
 | T9 | Spot-check the envelope-driving numbers (D3, D7, D9, D10, D11, D12) against the Royal Gazette originals, not the ASA consolidations. | | | open |
 | T10 | Break-it pass: odd plots, extreme inputs, mobile viewport. File the bugs found here. | Codex | agent/codex | plot checks run, mobile pending |
 | T11 | Submission doc: links, transcripts (redact the access key and PDF link first), setup answers. The one-pager is Arka's own. | Arka | | open |
-| T12 | Office in Y.10 (D19–D23): add `office` to `zone.ts` with its clauses: allowed; the >10,000 m² operating-area condition (12 m road on cl.36(2) terms, or a "within 500 m of a station" input); open space 10% of plot / largest floor; road setback at any height; 2 m rear walkway row; parking 1 per 60 m². Extend the engine where the rule shape is new (operating-area condition, station input, walkway). Use the proposed readings in D19, D21 and D22 unless Arka changes them. Also: (a) make the engine use `src/geo.ts` `localFrame` and drop `projection` from `geometry.ts`, keeping Course's tests; (b) return, per design, which rule stops FAR reaching the zone maximum (`limitedBy`: label, clause, value), so the page can say it. | Team | agent/team | open |
+| T12 | Office in Y.10 (D19–D23): add `office` to `zone.ts` with its clauses: allowed; the >10,000 m² operating-area condition (12 m road on cl.36(2) terms, or a "within 500 m of a station" input); open space 10% of plot / largest floor; road setback at any height; 2 m rear walkway row; parking 1 per 60 m². Extend the engine where the rule shape is new (operating-area condition, station input, walkway). Use the proposed readings in D19, D21 and D22 unless Arka changes them. Also: (a) make the engine use `src/geo.ts` `localFrame` and drop `projection` from `geometry.ts`, keeping Course's tests; (b) return, per design, which rule stops FAR reaching the zone maximum (`limitedBy`: label, clause, value), so the page can say it. | Team | agent/team | ready to merge |
 | T13 | Lead, at the next merge: check that only `src/geo.ts` converts lng/lat to metres; show `limitedBy` under each design ("Stops at FAR 4.6: open space 30 % of plot, BMA cl.52(1)"); enable the office option. | Lead | main | open |
 
 ## Merge notes
@@ -84,9 +84,23 @@ Merge hazards:
 
 ### Drag fix and binding rule (Team, `agent/team`)
 - **Dragging.** The worker on `main` queued every drag frame and dropped all answers but the last. In headless Chrome, a 6 s drag drew 0 updates. `main.ts` now runs one request at a time and keeps only the newest waiting, so the 3D follows the pointer (138 updates in the same scripted drag).
-- **Binding rule.** Each passing design has `binding`: `rule` (the first to fail as floors are added), `floorsFree`, `floorsShort` and `broken` (all that fail at FAR 8). If `floorsFree` is above 0, our own slimness limit stops the design before any rule does. It keeps the design's shape, so it does not prove that no other building gets further. The page shows it as one sentence under the summary.
+- **Binding rule.** See `limitedBy` in the T12 note.
 - **D11.** `zone.ts` now has 2 m up to 9 m and 3 m above 9 m (MR 55 cl.50).
 - **Envelope.** Fixed the bug Codex found on a 55 x 11 m plot. Codex's nine tests pass here.
-- **Office.** Waiting for the lead's task. No values added.
+
+### T12 (Team, `agent/team`)
+- **Office.** `zone.ts` has D19 to D23 with their clauses. Hotel is still refused.
+- **Station input.** `Site.nearStation` (boolean, optional) is the tick box from D19. It replaces only the plan's 12 m road. The fire rule (D7) still needs its 10 m or 18 m road. The page does not send it yet.
+- **To confirm.** What the tool cannot check comes back in `notices`: the plan's road list, the road running through (D7), the assumed station, the whole floor area standing in for operating area (D19), and the EIA. The page already lists `notices` under the checklist.
+- **Walkway (D21).** Own checklist row. It measures the nearest boundary of any kind, so it is never too lenient.
+- **Parking (D22).** Parking floor is left out of the 1 per 60 m², so a third of an office's floor area is parking. The 300 m² trigger is in.
+- **Front space (D13).** The 6 m tier is in, for condos too. The line in D13 that says it is missing can go.
+- **`limitedBy`** on each passing design: `label`, `clause`, `value`, `unit`, plus `isRule`, `floorsShort` and `broken`. It adds one floor to the finished design and names the rule that fails. `isRule: false` means our own shape limits stop it first. It keeps the design's shape, so it does not prove that no other building gets further. `main.ts` already shows it, so that part of T13 is done.
+- **One conversion.** The engine uses `localFrame` from `src/geo.ts`. `projection` is gone.
+
+For the lead at merge:
+- `adversarial.test.ts` now imports `localFrame`, because `projection` is gone. Take this version if `agent/codex` edits that line.
+- Still open for T13: the "Office (not researched)" label in `index.html`, and a tick box for `nearStation`.
+- D11 says the 1 m and 2 m clear-space rules (BMA cl.55) appear on the checklist. They do not yet. They never bind.
 
 - **Codex (T3 and plot coverage for T10).** Independent Y.10 sources and nine engine tests. Verified against engine commit `3bf6282`. The combined suite passed 25 of 26 tests. The failing regression uses 55 m of frontage on a 12 m right-of-way and 11 m of plot depth. The engine chooses the high-rise class, applies two 6 m setbacks and returns a 0 m envelope. A low-rise class leaves room after a 1.2 m front setback and 3 m rear setback. The envelope should consider the next eligible class when a stricter class leaves no feasible volume. The regression assertion is active. Browser viewport testing remains on T10.
