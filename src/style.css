@@ -329,6 +329,7 @@ input[type='number'] {
 
 .verdict.fail { color: var(--fail); }
 .verdict.pass { color: var(--pass); }
+.verdict.warn { color: #8a4b00; } /* as in .notice */
 
 .summary {
   margin-top: 10px;

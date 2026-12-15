@@ -188,4 +188,11 @@ Verified GitHub Pages and the local merged build at `6c22664`. Node tests passed
 - For DECISIONS.md:
   - D9 and T16 say MR 55 cl.41 names large buildings. It does not. BMA cl.50 does. Both apply, so the result is the same.
   - D11 says the BMA cl.55 clear space never binds. That is true beside neighbours, but not on the road side. The 1 m is now in the engine.
-  - **Open:** cl.55 asks for 2 m when the building is over 15 m. On a road 8 to 20 m wide the band gives only 1 to 2 m, so a building of 15 to 23 m can stand too close: 7 of 385 passing designs on the random plots do. This was there before T16. It needs a decision: must the clear space be inside the plot on the road side?
+  - **Decided by Arka:** the strict reading of cl.55. See the next note.
+
+### BMA cl.55 on the road side, and the verdict outside ย.10-4 (Team, `agent/team`)
+- **Clear space.** A building over 15 m keeps 2 m inside the plot on the road side (BMA cl.55, strict reading, Arka). It matters on roads about 8 to 20 m wide, for buildings of 15 to 23 m. On the random plots, 7 of 385 passing designs stood closer before. None does now.
+- **Verdict.** `src/verdict.ts` writes the line above the checklist. Outside: "Meets the ย.10 rules, but the plot is outside zone ย.10-4". Partly inside: "... only partly inside zone ย.10-4". It uses the same `zoneShare` result as the warning. A design that fails still says how many checks failed.
+- **If the zone outline does not load,** the verdict says "the zone has not been checked" instead of "Passes every check". The warning beside the limits stays hidden in that case.
+- `cuts.test.ts` (Course): one expected figure changed from 35.2 m to 36 m, because the setback is now 2 m there.
+- For DECISIONS.md: the cl.55 reading (D11), and the verdict wording (D32).
