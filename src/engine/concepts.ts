@@ -69,6 +69,8 @@ export interface Concept {
   floorAreas: { floor: number; elevation: number; area: number; parking: number }[]
   parking: { spaces: number; area: number; source: string }
   notices: { text: string; source: string }[]
+  /** Conditions of a rule on the checklist that the tool cannot measure. They are not passes. */
+  notChecked: { label: string; source: string }[]
   gfa: number
   footprint: number
   height: number
@@ -84,6 +86,9 @@ export interface Concept {
  */
 export const floorArea = (v: { ring: Ring }): number => Math.ceil(area([v.ring]) - 1e-3)
 const topOf = (v: Volume) => v.base + v.floors * v.floorHeight
+/** Parts stack, so count the floors that start at different heights. */
+const storeys = (volumes: Volume[]) =>
+  new Set(volumes.flatMap((v) => Array.from({ length: v.floors }, (_, i) => v.base + i * v.floorHeight))).size
 const TOL = 0.005 // Clipper rounds to 1 mm, so 5 mm is noise, not a breach.
 
 /**
@@ -112,11 +117,13 @@ function frontShares(site: LocalSite, ring: Ring, within: number, depth: number)
   return { nearRoad: nearRoad / total, clear: clear / total }
 }
 
-/** The front space rule for a building with this outline on the ground. Null when it is too low to need one. */
-function frontSpace(site: LocalSite, rules: ZoneRules, ring: Ring, floors: number, height: number) {
+/** The front space rule for a building with this outline on the ground. Null when its use and size do not need one. */
+function frontSpace(site: LocalSite, rules: ZoneRules, ring: Ring, f: Facts) {
   const r = rules.frontSpace
-  const depth = Math.max(0, ...r.tiers.filter((t) => floors > t.floorsOver || height > (t.heightOver ?? Infinity)).map((t) => t.depth))
+  const depth = Math.max(0, ...r.tiers.filter((t) => applies(t.when, f)).map((t) => t.depth))
   if (!depth) return null
+  const away = r.exemptAway
+  if (away.types.includes(f.type) && f.floors <= away.maxFloors && distanceTo(ring, site.roads.map((s) => s.reach)) > r.exemptWithin) return null
   const { nearRoad, clear } = frontShares(site, ring, r.exemptWithin, depth)
   const exempt = nearRoad > r.exemptShare
   return { depth, nearRoad, clear, exempt, pass: exempt || clear >= r.shareOfPerimeter }
@@ -131,7 +138,7 @@ export function checkDesign(site: LocalSite, rules: ZoneRules, type: BuildingTyp
   const gfa = volumes.reduce((s, v) => s + v.floors * floorArea(v), 0)
   const ground = volumes.filter((v) => v.base === 0)
   const open = site.area - ground.reduce((s, v) => s + floorArea(v), 0)
-  const facts: Facts = { type, height, gfa }
+  const facts: Facts = { type, height, gfa, floors: storeys(volumes) }
   const atMost = (id: string, label: string, actual: number, limit: number, unit: Check['unit'], source: string, tol = TOL): Check =>
     ({ id, label, actual, limit, compare: '<=', unit, source, pass: actual <= limit + tol })
   const atLeast = (id: string, label: string, actual: number, limit: number, unit: Check['unit'], source: string, tol = TOL): Check =>
@@ -185,9 +192,7 @@ export function checkDesign(site: LocalSite, rules: ZoneRules, type: BuildingTyp
   })
 
   const front = rules.frontSpace
-  // Parts stack, so count the floors that start at different heights.
-  const floors = new Set(volumes.flatMap((v) => Array.from({ length: v.floors }, (_, i) => v.base + i * v.floorHeight))).size
-  const space = frontSpace(site, rules, ground[0].ring, floors, height)
+  const space = frontSpace(site, rules, ground[0].ring, facts)
   if (space)
     checks.push(space.exempt
       ? atLeast('front-space', `Building faces the road, so no ${space.depth} m front space is needed`, 100 * space.nearRoad, 100 * front.exemptShare, '%', front.exemptSource)
@@ -233,7 +238,7 @@ function finish(site: LocalSite, rules: ZoneRules, kind: Kind, type: BuildingTyp
   const floorAreas = [...levels].sort((a, b) => a[0] - b[0]).map(([elevation, a], i) => ({ floor: i + 1, elevation, area: a, parking: 0 }))
   const gfa = floorAreas.reduce((s, f) => s + f.area, 0)
   const height = Math.max(...volumes.map(topOf))
-  const facts: Facts = { type, height, gfa }
+  const facts: Facts = { type, height, gfa, floors: floorAreas.length }
 
   // When the cars' own floor does not count, each space uses up its share of floor plus its own area.
   const [demand] = rules.parking.filter((r) => applies(r.when, facts))
@@ -246,8 +251,12 @@ function finish(site: LocalSite, rules: ZoneRules, kind: Kind, type: BuildingTyp
 
   const checks = checkDesign(site, rules, type, volumes)
   const pass = checks.every((c) => c.pass)
+  // The space has conditions only where it is required, not where the building faces the road.
+  const front = rules.frontSpace
+  const needsFront = checks.some((c) => c.id === 'front-space' && c.source === front.source)
   return {
     kind, volumes, floorAreas, checks,
+    notChecked: needsFront ? front.notChecked.map((label) => ({ label, source: front.source })) : [],
     gfa, height,
     parking: { spaces, area: spaces * DESIGN.parkingArea, source: demand?.r.source ?? 'No parking rule applies at this size' },
     notices: [
@@ -297,7 +306,7 @@ function massing(site: LocalSite, rules: ZoneRules, kind: Kind, cls: Facts, angl
       const even = podiumRing((extra) => regionAt(site, rules, cls, z, extra), ground)
       // Pulled in evenly, a podium on a big plot drifts too far from the road for the front space
       // rule. Then keep its front on the road and pull in only the other sides.
-      const meets = even && (frontSpace(site, rules, even, Infinity, Infinity)?.pass ?? true)
+      const meets = even && (frontSpace(site, rules, even, { ...cls, height: Infinity, floors: Infinity })?.pass ?? true)
       const ring = meets ? even : podiumRing((extra) => regionAt(site, rules, cls, z, extra, 0), ground) ?? even
       if (ring && area([ring]) > 60) podium = { name: 'Podium', ring, base: 0, floorHeight, floors }
     }
@@ -317,14 +326,14 @@ function massing(site: LocalSite, rules: ZoneRules, kind: Kind, cls: Facts, angl
         const perFloor = count * plate[0] * plate[1]
         if (!podium && perFloor > mostGround) continue
         const ceiling = Math.min(cls.height, slimmest * plate[1])
-        let hi = Math.min(Math.floor((cls.gfa - used) / perFloor + 1e-9), Math.floor((ceiling - base) / fh + 1e-9), tallest.get(plate) ?? Infinity)
+        let hi = Math.min(Math.floor((cls.gfa - used) / perFloor + 1e-9), Math.floor((ceiling - base) / fh + 1e-9), cls.floors - (podium?.floors ?? 0), tallest.get(plate) ?? Infinity)
         if (hi < 2 || used + hi * perFloor <= Math.max(bestGfa, clearlyMore)) continue
         const at = (floors: number) => {
           const r = region(base + floors * fh)
           const free = podium ? intersection(r, [podium.ring]) : r
           for (const angle of angles) {
             const rings = pack(free, count, plate[0], plate[1], angle, DESIGN.towerGap)
-            if (rings && (podium || (frontSpace(site, rules, rings[0], floors, floors * fh)?.pass ?? true))) return rings
+            if (rings && (podium || (frontSpace(site, rules, rings[0], { ...cls, floors, height: floors * fh })?.pass ?? true))) return rings
           }
           return null
         }

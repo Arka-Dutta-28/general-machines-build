@@ -68,7 +68,7 @@ test('an inset can split a plot in two, or use it up', () => {
 })
 
 test('setbacks follow road width and building height', () => {
-  const low = { type: 'condo' as const, height: 9, gfa: 100 }
+  const low = { type: 'condo' as const, height: 9, gfa: 100, floors: 2 }
   assert.equal(sideSetback(RULES, low).metres, 2)
   near(roadSetback(RULES, low, 8).metres, 2, 1e-9) // 6 m from the centre of an 8 m road
   near(roadSetback(RULES, low, 16).metres, 1.6, 1e-9)
@@ -82,7 +82,7 @@ test('setbacks follow road width and building height', () => {
 test('height limit is twice the distance to the far side of the road', () => {
   const site = local(makeSite(SQUARE, [{ edge: 0, width: 12 }]))
   near(roadHeightLimit(site, RULES, [[20, 10], [40, 10], [40, 30], [20, 30]]), 2 * (10 + 12), 0.01)
-  const high = { type: 'condo' as const, height: 100, gfa: 1 }
+  const high = { type: 'condo' as const, height: 100, gfa: 1, floors: 30 }
   // At 60 m the front must be 60 / 2 - 12 = 18 m back. The sides stay at 6 m.
   near(area(regionAt(site, RULES, high, 60)), 48 * (60 - 18 - 6), 0.1)
 })
@@ -237,17 +237,57 @@ test('office open space, walkway, parking and EIA rows (D20 to D23)', () => {
   assert.equal(condo.parking.spaces, Math.ceil(condo.gfa / 120))
 })
 
-test('front space: none up to 2 floors, 6 m for 3, 12 m above that (D13)', () => {
-  // A deep plot with the building 40 m back, so the road exemption cannot apply.
-  const site = local(makeSite([[0, 0], [60, 0], [60, 90], [0, 90]], [{ edge: 0, width: 12 }]))
-  const row = (floors: number, floorHeight: number, y = 40) =>
-    checkDesign(site, zone, 'office', [{ name: 'x', ring: [[15, y], [45, y], [45, y + 18], [15, y + 18]], base: 0, floorHeight, floors }])
-      .find((c) => c.id === 'front-space')
-  assert.equal(row(2, 4), undefined) // 8 m exactly
-  assert.match(row(2, 4.5)!.label, /^6 m clear/) // over 8 m
-  assert.match(row(3, 2.6)!.label, /^6 m clear/)
-  assert.match(row(4, 4)!.label, /^12 m clear/)
-  assert.match(row(4, 4, 10)!.label, /no 12 m front space/) // within 20 m of the road
+test('window setback: 3 m from 3 storeys (BMA cl.54) or above 9 m (MR 55 cl.50), else 2 m', () => {
+  const site = local(makeSite(SQUARE, [{ edge: 0, width: 12 }]))
+  const row = (floors: number, floorHeight: number, gap: number) =>
+    checkDesign(site, zone, 'condo', [{ name: 'x', ring: [[10, 10], [60 - gap, 10], [60 - gap, 30], [10, 30]], base: 0, floorHeight, floors }])
+      .find((c) => c.id === 'side-setback')!
+  const got = ([[2, 4.5], [3, 3], [2, 4.6], [3, 4]] as const).map(([n, fh]) => [row(n, fh, 2.5).limit, row(n, fh, 2.5).pass, row(n, fh, 3).pass])
+  assert.deepEqual(got, [[2, true, true], [3, false, true], [3, false, true], [3, false, true]]) // 9 m in 2 storeys, 9 m in 3, 9.2 m in 2, 12 m in 3
+  assert.match(row(3, 3, 3).source, /cl\.54/)
+  assert.match(row(2, 4.6, 3).source, /cl\.50\(2\)/)
+  // A 4 m deep plot has room behind the road setback at 2 m, not at 3 m, so its allowed space is 2 storeys.
+  const slim = envelope(local(makeSite([[0, 0], [40, 0], [40, 4], [0, 4]], [{ edge: 0, width: 12 }])), zone, 'condo')
+  assert.deepEqual([slim.facts.height, slim.facts.floors], [9, 2])
+  assert.ok(slim.height > 0)
+})
+
+// A deep plot. The building stands 40 m back unless y says otherwise, so the cl.53 road test cannot apply.
+const frontRow = (type: 'condo' | 'office', floors: number, floorHeight: number, y = 40, x = 45) =>
+  checkDesign(local(makeSite([[0, 0], [60, 0], [60, 90], [0, 90]], [{ edge: 0, width: 12 }])), zone, type,
+    [{ name: 'x', ring: [[15, y], [x, y], [x, y + 18], [15, y + 18]], base: 0, floorHeight, floors }])
+    .find((c) => c.id === 'front-space')
+
+test('front space goes by use and size (BMA cl.52(6))', () => {
+  // An office is a commercial building, so it needs the space even at one low floor.
+  assert.match(frontRow('office', 1, 3)!.label, /^6 m clear/)
+  assert.match(frontRow('office', 3, 2.6)!.label, /^6 m clear/)
+  assert.match(frontRow('office', 4, 4)!.label, /^12 m clear/)
+  // Homes of up to 3 storeys away from a public way are exempt. A fourth storey ends that.
+  assert.equal(frontRow('condo', 2, 4.5), undefined)
+  assert.equal(frontRow('condo', 3, 3.2), undefined)
+  assert.match(frontRow('condo', 4, 3.2)!.label, /^12 m clear/)
+  // Beside the road the exemption does not hold. A thin end on the road is under 1/8 of the outline.
+  assert.equal(frontRow('condo', 2, 4, 10), undefined) // 8 m, 2 storeys: under both triggers
+  assert.match(frontRow('condo', 3, 3.2, 10)!.label, /no 6 m front space/) // faces the road, so cl.53 applies
+  assert.match(frontRow('condo', 3, 3.2, 10, 17)!.label, /^6 m clear/)
+  assert.match(frontRow('office', 4, 4, 10)!.label, /no 12 m front space/)
+})
+
+test('the front space conditions we cannot measure are listed as not checked, only where the space is required', () => {
+  let [listed, exempt] = [0, 0]
+  for (const [ring, type] of [[SQUARE, 'condo'], [L, 'office'], [FLAG, 'condo'], [FLAG, 'office']] as const)
+    for (const d of Object.values(ok(analyse(makeSite(ring, [{ edge: 0, width: 12 }]), type, zone)).designs)) {
+      const row = d?.checks.find((c) => c.id === 'front-space')
+      if (!d || !row) continue
+      if (!/clear space/.test(row.label)) { exempt++; assert.deepEqual(d.notChecked, []); continue }
+      listed++
+      assert.equal(d.notChecked.length, 3)
+      for (const [i, re] of [/unbroken/, /connects to the public road.*6 m/, /5 m of clear height/].entries()) assert.match(d.notChecked[i].label, re)
+      assert.ok(d.notChecked.every((n) => n.source === zone.frontSpace.source))
+      assert.ok(!d.checks.some((c) => d.notChecked.some((n) => n.label === c.label))) // never counted as a pass
+    }
+  assert.ok(listed && exempt, `${listed} listed, ${exempt} exempt`)
 })
 
 test('the stated maximum is the one the road allows, and names the road it would take', () => {
