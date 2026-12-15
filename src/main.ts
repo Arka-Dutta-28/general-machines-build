@@ -49,6 +49,8 @@ const DEMO_PLOT: LngLat[] = [
 ];
 
 const $ = (id: string) => document.getElementById(id)!;
+const touch = matchMedia('(pointer: coarse)').matches;
+const press = touch ? 'Tap' : 'Click';
 /** The quiet label at the top of the map while something is loading or working; null hides it. */
 const status = (text: string | null) => {
   $('status').hidden = text === null;
@@ -120,33 +122,39 @@ map.on('load', () => {
   // Reject self-intersecting plots. While drawing, only check committed corners.
   const noSelfCrossing = (f: GeoJSONStoreFeatures, { updateType }: { updateType: string }) =>
     updateType === 'provisional' ? { valid: true } : ValidateNotSelfIntersecting(f);
-  // A tap near a midpoint dot adds a corner, so picking the road side turns the dots off for one tap.
-  const editFlags = (midpoints: boolean) => ({
+  // While editing, corners and the plot drag, and a dot between corners adds a corner when tapped or dragged.
+  // Removing a corner and picking the road side show the corners but lock them, so a tap moves nothing.
+  const flags = (edit: boolean) => ({
     polygon: {
       feature: {
-        draggable: true,
+        draggable: edit,
         validation: ValidateNotSelfIntersecting,
-        coordinates: { draggable: true, midpoints, deletable: true },
+        coordinates: { draggable: edit, midpoints: edit && { draggable: true }, deletable: edit },
       },
+    },
+  });
+  const polygon = new TerraDrawPolygonMode({
+    validation: noSelfCrossing,
+    // A click this close (px) to the first or the last corner closes the plot. The default, 40,
+    // closed plots whose corners were merely near each other.
+    pointerDistance: 10,
+    styles: {
+      fillColor: '#0b7285', fillOpacity: 0.15, outlineColor: '#0b7285', outlineWidth: 2,
+      coordinatePointColor: '#0b7285', coordinatePointWidth: 5, coordinatePointOutlineColor: '#ffffff', coordinatePointOutlineWidth: 2,
+      closingPointWidth: 7, closingPointColor: '#ffffff', closingPointOutlineColor: '#0b7285', closingPointOutlineWidth: 2,
     },
   });
   const draw = new TerraDraw({
     adapter: new TerraDrawMapLibreGLAdapter({ map }),
     modes: [
-      new TerraDrawPolygonMode({
-        validation: noSelfCrossing,
-        // A click this close (px) to the first or the last corner closes the plot. The default, 40,
-        // closed plots whose corners were merely near each other.
-        pointerDistance: 10,
-        styles: {
-          fillColor: '#0b7285', fillOpacity: 0.15, outlineColor: '#0b7285', outlineWidth: 2,
-          closingPointWidth: 7, closingPointColor: '#ffffff', closingPointOutlineColor: '#0b7285', closingPointOutlineWidth: 2,
-        },
-      }),
+      polygon,
       new TerraDrawSelectMode({
         allowManualDeselection: false,
         keyEvents: null,
-        flags: editFlags(true),
+        // terra-draw tries corners before the dots between them, both within this many pixels. At its
+        // default, 40, a dot on a small plot fell inside a corner's reach, so dragging it moved the corner.
+        pointerDistance: touch ? 22 : 14,
+        flags: flags(true),
         styles: {
           selectedPolygonColor: '#0b7285',
           selectedPolygonFillOpacity: 0.15,
@@ -253,6 +261,8 @@ map.on('load', () => {
         roadEdge = side;
         autoRoad = false;
         $('road-hint').textContent = 'Set to the side nearest a mapped road. Change it if the plot faces another road.';
+        // A guess made late, once the roads load, is part of the plot as it stands, not an undo step.
+        if (stable && mode !== 'draw') [stable.roadEdge, stable.roadHint] = [side, $('road-hint').textContent];
       }
     } else if (ring.length !== corners && roadMid) {
       const [x, y] = toLocal(roadMid);
@@ -283,7 +293,9 @@ map.on('load', () => {
       const local = ring.map(localFrame(ring[0]).toLocal);
       $('plot-area').textContent = m2(plotArea(local));
       $('plot-corners').textContent = String(ring.length);
-      $('demo-note').hidden = !(ring.length === DEMO_PLOT.length && ring.every(([x, y], i) => Math.hypot(x - DEMO_PLOT[i][0], y - DEMO_PLOT[i][1]) < 1e-7));
+      const demo = ring.length === DEMO_PLOT.length && ring.every(([x, y], i) => Math.hypot(x - DEMO_PLOT[i][0], y - DEMO_PLOT[i][1]) < 1e-7);
+      $('demo-note').hidden = !demo;
+      $('hint').textContent = demo ? 'This is a demo plot. Draw a new plot, or edit its corners.' : '';
       const share = shareOf(ring);
       const warn = $('zone-warn');
       warn.hidden = !share || share === 'inside';
@@ -308,6 +320,7 @@ map.on('load', () => {
       $('plot-area').textContent = '–';
       $('plot-corners').textContent = '–';
       $('demo-note').hidden = true;
+      $('hint').textContent = '';
       $('zone-warn').hidden = true;
       edgeSelect.innerHTML = '';
       (map.getSource('road-edge') as import('maplibre-gl').GeoJSONSource).setData({ type: 'FeatureCollection', features: [] });
@@ -466,6 +479,7 @@ map.on('load', () => {
     autoRoad = false;
     $('road-hint').textContent = '';
     update();
+    if (stable) [stable.roadEdge, stable.roadHint] = [i, '']; // undo keeps the side picked since
   };
   edgeSelect.addEventListener('change', () => pickRoad(Number(edgeSelect.value)));
   widthInput.addEventListener('input', update);
@@ -473,38 +487,145 @@ map.on('load', () => {
   stationBox.addEventListener('change', update);
   $('views').addEventListener('change', render);
 
-  const EDIT_HINT = 'Drag a corner, or the inside to move the plot. Tap a dot between corners to add one.';
-  const hint = (text: string) => ($('hint').textContent = text);
+  // Map modes. At rest the plot is locked, so a drag pans the map. Every other mode shows a banner on
+  // the map with its instruction and Cancel; Esc cancels too.
+  type Mode = 'idle' | 'edit' | 'draw' | 'remove' | 'road';
+  let mode: Mode = 'idle';
+  let back: Mode = 'idle'; // where removing a corner and picking the road side return to
+  let fresh = false; // editing a plot that was just drawn
+  let note = ''; // a one-off message in the banner, such as a missed tap
 
-  // Picking the road side and removing a corner both work the same way with a mouse or a finger:
-  // press the button, then tap the map. (Right-click on a corner also removes it.)
-  let tapMode: 'road' | 'remove' | null = null;
-  const buttons = { road: $('pick-road'), remove: $('remove-corner') };
-  function arm(mode: typeof tapMode) {
-    if (tapMode === 'road' && plotId !== undefined) {
-      draw.updateModeOptions<typeof TerraDrawSelectMode>('select', { flags: editFlags(true) });
-      draw.deselectFeature(plotId);
+  // Undo: the plot, with its road side, before each finished change.
+  type Plot = { ring: LngLat[]; roadEdge: number; roadHint: string };
+  const history: Plot[] = [];
+  let stable: Plot | undefined; // the plot as of the last finished change
+  let before: Plot | undefined; // the plot when editing or drawing began, for Cancel
+  let historyAt = 0; // history length then
+  const current = (): Plot | undefined => {
+    const ring = plotRing();
+    return ring ? { ring, roadEdge, roadHint: $('road-hint').textContent ?? '' } : undefined;
+  };
+  function commit() {
+    const now = current();
+    if (stable && JSON.stringify(now) !== JSON.stringify(stable)) history.push(stable);
+    stable = now;
+    sync();
+  }
+  function restore(p: Plot) {
+    // The road side first: adding the plot fires a change, which would otherwise guess a side.
+    [roadEdge, autoRoad, corners, roadMid] = [p.roadEdge, false, p.ring.length, undefined];
+    $('road-hint').textContent = p.roadHint;
+    const geometry = { type: 'Polygon' as const, coordinates: [[...p.ring, p.ring[0]]] };
+    if (plotId === undefined) {
+      plotId = draw.getFeatureId();
+      draw.addFeatures([{ id: plotId, type: 'Feature', geometry, properties: { mode: 'polygon' } }]);
+    } else draw.updateFeatureGeometry(plotId, geometry);
+    update();
+    hideBuildingsOn(map, plotRing());
+  }
+  function undo() {
+    if (mode !== 'idle' && mode !== 'edit') return;
+    const p = history.pop();
+    if (!p) return;
+    restore(p);
+    stable = p;
+    sync();
+  }
+
+  function setMode(next: Mode) {
+    closeGuide(); // the banner takes over from the guide
+    const resume = (mode === 'remove' || mode === 'road') && back === 'edit';
+    if (next === 'draw' || (next === 'edit' && !resume)) [before, historyAt] = [current(), history.length];
+    if (next === 'remove' || next === 'road') back = mode === 'edit' ? 'edit' : 'idle';
+    fresh = next === 'edit' && mode === 'draw';
+    mode = next;
+    note = '';
+    polygon.updateOptions({ showCoordinatePoints: next === 'draw' }); // a dot on each placed corner, while drawing
+    if (next === 'draw') {
+      draw.clear();
+      plotId = undefined;
+      [autoRoad, roadMid, corners] = [true, undefined, 0];
+      $('road-hint').textContent = '';
+      update();
+      hideBuildingsOn(map, null);
+      draw.setMode('polygon');
+    } else if (next === 'idle' || plotId === undefined) draw.setMode('static');
+    else {
+      if (draw.getMode() !== 'select') draw.setMode('select');
+      else if (draw.getSnapshotFeature(plotId)?.properties.selected) draw.deselectFeature(plotId);
+      draw.updateModeOptions<typeof TerraDrawSelectMode>('select', { flags: flags(next === 'edit') });
       draw.selectFeature(plotId);
     }
-    tapMode = plotId === undefined ? null : mode;
-    buttons.road.setAttribute('aria-pressed', String(tapMode === 'road'));
-    buttons.remove.setAttribute('aria-pressed', String(tapMode === 'remove'));
-    if (tapMode === 'road') {
-      draw.updateModeOptions<typeof TerraDrawSelectMode>('select', { flags: editFlags(false) });
-      draw.deselectFeature(plotId!);
-      draw.selectFeature(plotId!);
-    }
-    hint(tapMode === 'road' ? 'Tap the side that faces the road.' : tapMode === 'remove' ? 'Tap the corner to remove.' : EDIT_HINT);
+    sync();
   }
-  buttons.road.addEventListener('click', () => arm(tapMode === 'road' ? null : 'road'));
-  buttons.remove.addEventListener('click', () => arm(tapMode === 'remove' ? null : 'remove'));
 
+  function cancel() {
+    if (mode === 'draw' || mode === 'edit') {
+      if (mode === 'draw') draw.setMode('static'), polygon.updateOptions({ showCoordinatePoints: false }); // drops the unfinished outline
+      history.length = Math.min(history.length, historyAt);
+      if (before) restore(before);
+      stable = current();
+      setMode('idle');
+    } else setMode(back);
+  }
+
+  /** The banner and the buttons, for the current mode. */
+  function sync() {
+    const n = mode === 'draw' ? polygon.undoSize() : 0; // corners placed so far
+    const text = {
+      idle: '',
+      draw: n === 0 ? `${press} on the map to place the first corner.`
+        : n < 3 ? `Corner ${n} placed. ${press} to place the next.`
+        : `Corner ${n} placed. ${press} the first corner or press Finish to close.${touch ? '' : ' Esc to cancel.'}`,
+      edit: `${fresh ? 'Plot closed. ' : ''}Drag a corner to move it, or a dot between corners to add one. Drag inside the plot to move all of it.`,
+      remove: `${press} the corner to remove.`,
+      road: `${press} the side of the plot that faces the road.`,
+    }[mode];
+    $('banner').hidden = mode === 'idle';
+    $('banner-text').textContent = note || text;
+    $('finish-plot').hidden = !(mode === 'draw' && n >= 3);
+    $('banner-remove').hidden = $('banner-done').hidden = mode !== 'edit';
+    $('edit-plot').setAttribute('aria-pressed', String(mode === 'edit' || mode === 'remove'));
+    $('draw-new').setAttribute('aria-pressed', String(mode === 'draw'));
+    $('pick-road').setAttribute('aria-pressed', String(mode === 'road'));
+    ($('undo') as HTMLButtonElement).disabled = !history.length || (mode !== 'idle' && mode !== 'edit');
+  }
+
+  $('edit-plot').addEventListener('click', () => {
+    if (mode === 'draw') cancel();
+    setMode(mode === 'edit' || mode === 'remove' ? 'idle' : 'edit');
+  });
+  $('draw-new').addEventListener('click', () => mode !== 'draw' && setMode('draw'));
+  $('pick-road').addEventListener('click', () => {
+    if (mode === 'draw') cancel();
+    setMode(mode === 'road' ? back : 'road');
+  });
+  $('undo').addEventListener('click', undo);
+  $('banner-remove').addEventListener('click', () => setMode('remove'));
+  $('banner-done').addEventListener('click', () => setMode('idle'));
+  $('banner-cancel').addEventListener('click', cancel);
+  // Finish closes the plot the way the Enter key does in terra-draw, so a tap on a phone need not hit the first corner.
+  $('finish-plot').addEventListener('click', () => map.getCanvas().dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' })));
+  document.addEventListener('keydown', (e) => {
+    const target = e.target as Element;
+    if (e.key === 'Escape') step >= 0 ? closeGuide() : mode !== 'idle' && cancel();
+    else if (e.key === 'Enter' && mode === 'draw' && !target.closest?.('button, input, select')) $('finish-plot').click();
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !target.closest?.('input, select, textarea')) {
+      e.preventDefault();
+      undo();
+    }
+  });
+
+  // Removing a corner and picking the road side: press the button, then tap the map. Both work the same
+  // with a mouse or a finger. (Right-click on a corner also removes it while editing.)
   const TAP = 30; // px: how close a tap must land to a side or a corner
   map.on('click', ({ point }) => {
     const ring = plotRing();
-    if (!tapMode || !ring) return;
+    if ((mode !== 'road' && mode !== 'remove') || !ring) return;
+    const say = (text: string) => ((note = text), sync());
+    const missed = `That ${press.toLowerCase()} missed`;
     const px = ring.map((p) => map.project(p));
-    if (tapMode === 'road') {
+    if (mode === 'road') {
       const dist = px.map((a, i) => {
         const b = px[(i + 1) % px.length];
         const [dx, dy] = [b.x - a.x, b.y - a.y];
@@ -512,83 +633,113 @@ map.on('load', () => {
         return Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy);
       });
       const i = dist.indexOf(Math.min(...dist));
-      if (dist[i] > TAP) return hint('That tap missed the plot. Tap one of its sides.');
-      arm(null);
+      if (dist[i] > TAP) return say(`${missed} the plot. ${press} one of its sides.`);
+      setMode(back);
       pickRoad(i);
     } else {
       const dist = px.map((p) => Math.hypot(p.x - point.x, p.y - point.y));
       const i = dist.indexOf(Math.min(...dist));
-      if (dist[i] > TAP) return hint('That tap missed the corners. Tap one of the white dots.');
-      if (ring.length <= 3) return hint('A plot needs at least three corners.');
+      if (dist[i] > TAP) return say(`${missed} the corners. ${press} one of the white dots.`);
+      if (ring.length <= 3) return say('A plot needs at least three corners. Press Cancel to keep this one.');
       const rest = ring.filter((_, k) => k !== i);
       const geometry = { type: 'Polygon' as const, coordinates: [[...rest, rest[0]]] };
       if (!ValidateNotSelfIntersecting({ type: 'Feature', geometry, properties: {} }).valid)
-        return hint('Removing that corner would make the sides cross.');
-      arm(null);
+        return say(`Removing that corner would make the sides cross. ${press} another corner.`);
       draw.updateFeatureGeometry(plotId!, geometry);
       update();
       hideBuildingsOn(map, plotRing());
+      commit();
+      setMode(back);
     }
   });
 
-  const drawing = (on: boolean) => {
-    $('finish-plot').hidden = !on;
-    buttons.remove.hidden = on;
-  };
-  // Finish closes the plot the way the Enter key does in terra-draw, so a tap on a phone need not hit the first corner.
-  $('finish-plot').addEventListener('click', () => {
-    map.getCanvas().dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
-    if (plotId === undefined) hint('Place at least three corners, then press Finish plot.');
-  });
-
-  function selectPlot(id: string | number) {
-    drawing(false);
-    plotId = id;
-    draw.setMode('select');
-    draw.selectFeature(id);
-    hint(EDIT_HINT);
-    update();
-    hideBuildingsOn(map, plotRing());
-  }
-
   draw.on('change', (ids) => {
     if (plotId !== undefined && ids.includes(plotId)) update();
+    if (mode === 'draw') requestAnimationFrame(sync); // terra-draw counts the new corner just after the change
   });
-  draw.on('finish', (id, { mode }) => {
-    if (mode === 'polygon') selectPlot(id);
-    else hideBuildingsOn(map, plotRing());
+  draw.on('finish', (id, { mode: from }) => {
+    if (from === 'polygon') {
+      plotId = id;
+      update();
+      hideBuildingsOn(map, plotRing());
+      history.length = Math.min(history.length, historyAt);
+      if (before) history.push(before);
+      stable = current();
+      setMode('edit');
+    } else {
+      hideBuildingsOn(map, plotRing());
+      if (!pressed) commit(); // a tap on a dot adds a corner after the pointer lifts
+      if (fresh) (fresh = false), sync(); // "Plot closed." is old news after an edit
+    }
   });
+  // One undo step per gesture: dragging a dot finishes twice in terra-draw (add the corner, then move it),
+  // so a change made while the pointer is down is committed when it lifts.
+  let pressed = false;
+  map.getCanvas().addEventListener('pointerdown', () => (pressed = true), true);
+  addEventListener('pointerup', () => pressed && ((pressed = false), commit()));
   // New tiles bring new buildings to check against the plot, and roads for the first guess at its road side.
   map.on('idle', () => {
     hideBuildingsOn(map, plotRing());
     if (autoRoad && plotRing()) update();
   });
 
-  $('draw-new').addEventListener('click', () => {
-    arm(null);
-    draw.clear();
-    plotId = undefined;
-    [autoRoad, roadMid, corners] = [true, undefined, 0];
-    $('road-hint').textContent = '';
-    update();
-    hideBuildingsOn(map, null);
-    draw.setMode('polygon');
-    drawing(true);
-    hint('Click or tap each corner in turn. To close the plot, click the first corner again or press Finish plot.');
-  });
+  // First-visit guide: three short steps, each beside the part of the page it explains.
+  const GUIDE = [
+    {
+      at: 'step-plot', title: 'Draw your plot',
+      text: `The outline on the map is a demo plot. Press Draw a new plot, then ${press.toLowerCase()} each corner of yours. Edit corners adjusts the plot you have.`,
+    },
+    {
+      at: 'step-road', title: 'Pick the road',
+      text: `The orange line marks the side that faces the road. It sets the setbacks and the height limit. If it is wrong, press Pick on map and ${press.toLowerCase()} the right side, then enter the road width.`,
+    },
+    {
+      at: 'results', near: 'views', title: 'Read the results',
+      text: `The results show what the zone allows: the most floor area, and the space a building may fill, in 3D. ${touch ? 'Tap' : 'Point at'} a rule to see what it takes away, or show a design that fits.`,
+    },
+  ];
+  let step = -1;
+  function guide(i: number) {
+    document.querySelector('.guide-on')?.classList.remove('guide-on');
+    step = i;
+    const card = $('guide');
+    card.hidden = i < 0;
+    if (i < 0) {
+      try { localStorage.setItem('gm-guide', 'seen'); } catch { /* private browsing: the guide shows again next time */ }
+      return;
+    }
+    const { at, near, title, text } = GUIDE[i] as (typeof GUIDE)[number] & { near?: string };
+    const el = $(at);
+    el.classList.add('guide-on');
+    el.scrollIntoView({ block: 'nearest' });
+    $('guide-count').textContent = `Step ${i + 1} of ${GUIDE.length}`;
+    $('guide-title').textContent = title;
+    $('guide-text').textContent = text;
+    $('guide-back').hidden = i === 0;
+    $('guide-next').textContent = i === GUIDE.length - 1 ? 'Done' : 'Next';
+    // Beside the card that holds the step; on a phone, CSS puts it at the foot of the map.
+    const panel = el.closest('.panel')!.getBoundingClientRect();
+    const r = $(near ?? at).getBoundingClientRect(); // level with this, clear of the plot in the middle
+    const wide = innerWidth > 640;
+    card.style.left = wide ? `${panel.left < innerWidth / 2 ? panel.right + 16 : panel.left - 16 - card.offsetWidth}px` : '';
+    card.style.top = wide ? `${Math.max(16, Math.min(r.top, innerHeight - card.offsetHeight - 16))}px` : '';
+    ($('guide-next') as HTMLButtonElement).focus();
+  }
+  const closeGuide = () => step >= 0 && guide(-1);
+  $('guide-open').addEventListener('click', () => guide(0));
+  // Back to step 1 at the end: on a phone, step 3 leaves the panel scrolled down to the results.
+  const endGuide = () => (guide(-1), $('step-plot').scrollIntoView({ block: 'nearest' }));
+  $('guide-skip').addEventListener('click', endGuide);
+  $('guide-back').addEventListener('click', () => guide(step - 1));
+  $('guide-next').addEventListener('click', () => (step + 1 < GUIDE.length ? guide(step + 1) : endGuide()));
+  addEventListener('resize', () => step >= 0 && guide(step));
 
   // The demo plot's road side was checked on the map (D17): side 1 faces the soi. Tiles and the offline copy
   // disagree on the nearest mapped road here, so it is set, not guessed. A new drawing guesses again.
-  [autoRoad, roadEdge] = [false, 0];
-  $('road-hint').textContent = 'Side 1 faces the soi. Change it if the plot faces another road.';
-  const id = draw.getFeatureId();
-  draw.addFeatures([
-    {
-      id,
-      type: 'Feature',
-      geometry: { type: 'Polygon', coordinates: [[...DEMO_PLOT, DEMO_PLOT[0]]] },
-      properties: { mode: 'polygon' },
-    },
-  ]);
-  selectPlot(id);
+  restore({ ring: DEMO_PLOT, roadEdge: 0, roadHint: 'Side 1 faces the soi. Change it if the plot faces another road.' });
+  stable = current();
+  setMode('idle');
+  let seen = false;
+  try { seen = !!localStorage.getItem('gm-guide'); } catch { /* no storage: show it */ }
+  if (!seen) guide(0);
 });
