@@ -92,7 +92,7 @@ Applies to buildings over 2 storeys or over 8 m, and to large buildings:
 
 ## D10. Height limited by road width (BMA Ord. cl.49 para 1; MR 55 cl.44)
 - Building height at any point ≤ 2 × the horizontal distance from that point to the far side of the nearest public road. With right-of-way W and a point d metres inside the plot's road edge, the height there is ≤ 2 × (W + d).
-- This is a sloped plane rising away from the road, not a single number. The tool draws it as a stepped envelope.
+- This is a sloped plane rising away from the road, not a single number. The engine computes the envelope as a stack of slices, each under the plane, and the tool draws the plane itself as a slope (D18).
 - Height is measured from the road or ground level to the highest part of the building (MR 55 cl.44 para 2). Rooftop structures that are themselves "buildings" are excluded (cl.44 para 3, added by MR 68).
 - Not modelled: the 80 m road exception (BMA cl.49 para 2), the two-road rule (MR 55 cl.45) and the corner rule (cl.46). Version 1 assumes one frontage road. The tool will say so.
 
@@ -152,6 +152,13 @@ Engine rule for non-road edges, set by the design's total height H:
 ## D17. Zone boundary data. Lead, pending T1.
 - The BMA city-planning GIS (cityplangis.bangkok.go.th) reset the connection when we tried to reach it from India. The BMA web portal served HTML in place of a PDF. Our reviewers, in Bangalore, may meet the same block.
 - Plan: digitise one Y.10 area by hand from the official plan map, ship it as a static GeoJSON file, and label it "traced from the 2013 plan map". If the user draws a plot outside it, the tool warns.
+
+## D18. 3D rendering: three.js draws the envelope and the designs, MapLibre the map and the neighbouring buildings. Arka.
+- MapLibre GL draws the basemap, the roads and the neighbouring OSM buildings, extruded from the tiles. three.js draws the allowed envelope and the concept designs, as a custom layer in the same WebGL context. The layer shares MapLibre's depth buffer, so a real building in front hides them.
+- Why: the height limit (D10) is a sloped plane, and each rule has to be highlighted on its own. MapLibre's extruded layers draw only flat tops, and their opacity is one value for the whole layer.
+- This replaces the first plan, which drew everything as MapLibre extruded layers in one renderer.
+- The engine does not change. It still returns the envelope as slices, each under the plane, and the floor areas come from those slices. three.js draws the plane itself as a slope above them.
+- Cost: two renderers on one canvas. `src/scene.ts` multiplies the camera matrix in float64 in JavaScript. On the GPU, float32 map coordinates would make the meshes jitter by metres.
 
 ## Errors in AI summaries, caught by reading the primary text
 - MR 33 cl.2: a search summary said 10 m of right-of-way for buildings > 30,000 m². The primary text says 18 m (D7).

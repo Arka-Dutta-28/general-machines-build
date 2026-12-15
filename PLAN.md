@@ -22,7 +22,7 @@ A static web page. The user draws any plot shape on a map of Bangkok, inside the
 
 ## Technical approach (verify each library with Context7 before writing code)
 - **Stack:** a static site built with Vite. No backend, so it deploys to GitHub Pages.
-- **Map and 3D:** MapLibre GL JS, with a free vector basemap that carries building heights (candidate: OpenFreeMap; check its building `render_height`). The envelope and the designs draw as fill-extrusion layers, so all 3D lives in one renderer.
+- **Map and 3D:** MapLibre GL JS, with a free vector basemap that carries building heights (candidate: OpenFreeMap; check its building `render_height`). MapLibre draws the map and the neighbouring buildings. three.js draws the envelope and the designs in a custom layer that shares MapLibre's depth buffer (`src/scene.ts`), so the D10 height limit shows as a true slope and each rule can be highlighted on its own (D18).
 - **Drawing:** a MapLibre-compatible draw library (candidate: terra-draw). Check that it handles concave polygons and editing.
 - **Geometry:** project the plot to local metres around its centroid. Per-edge setbacks by polygon difference, with robust boolean operations (candidate: `polygon-clipping`). Each height step of the sloped plane becomes one extruded slice.
 - **Site data:** basemap buildings for context. If coverage is thin in the chosen area, fall back to OSM buildings pre-fetched for the zone and shipped as static GeoJSON. No runtime calls to the Overpass API.

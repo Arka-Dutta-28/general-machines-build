@@ -9,7 +9,7 @@ Take one: put your name in Owner, work on branch `agent/<name>` in your own work
 | T3 | Tests for T2, written from DECISIONS.md, not from the code. Hand-worked cases: rectangle on a 8 m road (capped below high-rise), on a 12 m road, on a 20 m road; a concave L plot; a plot under 12 m frontage; FAR and open-space totals that add up. | Codex | | open |
 | T4 | Map shell: Vite + MapLibre, 3D basemap buildings, draw and edit a polygon, pick the road edge, road-width and type controls. Live wiring to T2. | Course | agent/course | part done: shell, drawing, site layer. Open: road edge, width, type controls, wiring to T2 |
 | T5 | Designs: at least 2 massing generators (tower on podium; slab along the road; L or courtyard) that fit inside the envelope and hit a target FAR. Floor-by-floor areas and a checklist per design. | Team | agent/team | tower on podium and slab ready to merge. Open: L or courtyard |
-| T6 | 3D rendering of envelope and designs as fill-extrusion layers. Highlight the part of the envelope each rule cuts. | | | open |
+| T6 | 3D rendering of envelope and designs in three.js (D18), through `src/scene.ts`. Draw the D10 height limit as a true slope over the engine's slices. Highlight the part of the envelope each rule cuts. | | | open |
 | T7 | Client polish: layout, rules panel with clause references, numbers that add up, empty and error states, performance pass on a normal laptop. | | | open |
 | T8 | Deploy: GitHub Pages workflow, public repo, check the live link while signed out. | Lead | | Course did the early deploy on Arka's request: public repo, Pages from `gh-pages`, workflow on `main`. Open: signed-out check after the first `main` deploy |
 | T9 | Spot-check the envelope-driving numbers (D3, D7, D9, D10, D11, D12) against the Royal Gazette originals, not the ASA consolidations. | | | open |
@@ -36,7 +36,7 @@ Calls for DECISIONS.md (lead, please number and move them):
 - **Hide buildings standing on the plot.** The plot is assumed to be cleared. A building counts as on the plot if its centre is inside the plot or the plot's centre is inside it. Buildings that only clip an edge stay.
 - **Pages from a `gh-pages` branch, not the Pages Actions deployment.** The `github-pages` environment only lets the default branch deploy, and the early deploy had to come from this branch.
 
-To settle (Arka): PLAN.md and T6 say the envelope and designs draw as fill-extrusion layers. Arka asked this session for three.js, so the shell has a three.js layer. three.js gives per-object transparency, edge lines, a true sloped D10 plane and per-rule highlights. Fill-extrusion keeps one renderer, but its opacity is per layer and it only draws flat-topped prisms.
+Settled by Arka: three.js draws the envelope and the designs, MapLibre the map and the neighbouring buildings (D18). PLAN.md and T6 are updated.
 
 Merge hazards:
 - `agent/team` also adds a root `package.json` and `tsconfig.json`. Merge the dependency lists. Keep `"types": ["vite/client"]` and the `*.test.ts` exclude, or add `@types/node`.
