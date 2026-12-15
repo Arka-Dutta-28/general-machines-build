@@ -52,8 +52,9 @@ test('on a large plot the open space takes an even band inside the setbacks', ()
   near(open.value, 3000, 1)
   near(open.takes, 7744 - 7000, 1)
   assert.match(open.source, /cl\.(6|52\(1\))$/)
-  // A band all round: one polygon with a hole in it.
+  // A band all round: one polygon with a hole in it, drawn as a low strip on the ground.
   assert.equal(open.pieces[0].geometry.coordinates[0].length, 2)
+  assert.deepEqual([open.pieces[0].properties.base, open.pieces[0].properties.top], [0, 1])
 })
 
 test('the slope takes nothing when the building class stops below it', () => {
@@ -65,4 +66,30 @@ test('the slope takes nothing when the building class stops below it', () => {
   near(height.value, 35.2, 1e-6)
   assert.equal(height.takes, 0)
   assert.equal(a.envelope.slope.coordinates.length, 0)
+  // A high-rise's 6 m setbacks leave nothing of an 11 m plot, so the shape stops it, not the road.
+  assert.equal(a.envelope.cuts.find((c) => c.kind === 'class-cap'), undefined)
+})
+
+test('a road too narrow for a high-rise cuts the space at the 23 m class line', () => {
+  const a = run([[0, 0], [40, 0], [40, 50], [0, 50]], 8)
+  const cap = cut(a, 'class-cap')
+  assert.ok(a.envelope.height < 23)
+  near(cap.value, a.envelope.height, 1e-9)
+  assert.match(cap.source, /Ministerial Regulation 33 \(1992\), cl\.2/)
+  assert.deepEqual(cap.access, { minRoadWidth: 10, minFrontage: 12, width: 8, frontage: 0 })
+  // Its part starts at the cap and is the high-rise space above it, under the slope from the 8 m road.
+  assert.ok(cap.pieces.length > 0 && cap.takes > 0)
+  assert.ok(cap.pieces.every((p) => p.properties.base >= a.envelope.height - 1e-9))
+  // 6 m setbacks all round and the slope from the 8 m road: no higher than 2 x (44 m + 8 m).
+  assert.ok(Math.max(...cap.pieces.map((p) => p.properties.top)) <= 2 * (44 + 8) + 1e-6)
+})
+
+test('too little frontage for a high-rise cuts the space too', () => {
+  // A 10 m neck on a 12 m road, opening into a wide plot behind the neighbours.
+  const a = run([[40, 0], [50, 0], [50, 20], [90, 20], [90, 70], [0, 70], [0, 20], [40, 20]], 12)
+  const cap = cut(a, 'class-cap')
+  const { frontage, ...rest } = cap.access!
+  assert.deepEqual(rest, { minRoadWidth: 10, minFrontage: 12, width: 12 })
+  near(frontage, 10, 1e-6)
+  assert.ok(cap.takes > 0)
 })

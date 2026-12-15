@@ -1,6 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { area, inside, localFrame, overlapTest } from './geo.ts';
+import { readFileSync } from 'node:fs';
+import { area, inside, localFrame, overlapTest, zoneShare, type LngLat } from './geo.ts';
+
+test('a plot is inside, partly inside or outside the traced zone', () => {
+  const zone = JSON.parse(readFileSync(new URL('../public/zone-y10-4.geojson', import.meta.url), 'utf8')).geometry.coordinates as LngLat[][];
+  const demo: LngLat[] = [[100.5643, 13.738295], [100.56469, 13.738242], [100.56472, 13.73861], [100.56433, 13.738663]];
+  const soi31: LngLat[] = [[100.567373, 13.73975], [100.56745, 13.7402], [100.567866, 13.7402], [100.567789, 13.73975]];
+  const soi12: LngLat[] = [[100.5588, 13.73625], [100.559188, 13.736214], [100.559244, 13.736521], [100.558966, 13.736648], [100.558763, 13.736503]];
+  assert.equal(zoneShare(demo, zone), 'inside', 'demo plot (D17)');
+  assert.equal(zoneShare(soi31, zone), 'inside', 'Soi 31 office example');
+  assert.equal(zoneShare(soi12, zone), 'outside', 'old Soi 12 plot, in P.5-4');
+  // A box astride Sukhumvit Road, the zone's south edge, next to the demo plot.
+  const { toLngLat } = localFrame([100.5645, 13.7343]);
+  const box = ([[-30, -60], [30, -60], [30, 60], [-30, 60]] as [number, number][]).map(toLngLat);
+  assert.equal(zoneShare(box, zone), 'partly', 'astride Sukhumvit');
+});
 
 test('a building overlaps the plot when any real part of it is on the plot', () => {
   const overlaps = overlapTest([[0, 0], [20, 0], [20, 20], [0, 20]]);

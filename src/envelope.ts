@@ -11,6 +11,7 @@ export const CUT_COLOURS: Record<CutKind, number> = {
   'road-setback': 0xf08c00,
   'side-setback': 0x7048e8,
   'road-height': 0xd6336c,
+  'class-cap': 0x495057,
   'open-space': 0x2f9e44,
 };
 
@@ -65,7 +66,8 @@ export function buildMassing(a: Analysis, view: 'envelope' | Kind, toLocal: (p: 
       group.add(...prism(polygon, toLocal, s.properties.base, s.properties.top, envFill, envEdge));
   // The height limit is a slope; the slices step under it.
   const slopeFill = see(ACCENT, shown.fill, THREE.DoubleSide);
-  group.add(...surface(a.envelope.slope, toLocal, slopeFill, envEdge));
+  // No slope when the space stops below it; three.js logs an error for add() with nothing, so add one by one.
+  for (const o of surface(a.envelope.slope, toLocal, slopeFill, envEdge)) group.add(o);
 
   const cuts = new Map<CutKind, THREE.Group>();
   for (const c of a.envelope.cuts) {
@@ -78,7 +80,8 @@ export function buildMassing(a: Analysis, view: 'envelope' | Kind, toLocal: (p: 
     for (const p of c.pieces)
       for (const polygon of p.geometry.coordinates)
         part.add(...prism(polygon, toLocal, p.properties.base, p.properties.top, fill, edge));
-    if (c.kind === 'road-height') part.add(...surface(a.envelope.slope, toLocal, see(colour, 0.5, THREE.DoubleSide), line(colour)));
+    if (c.kind === 'road-height')
+      for (const o of surface(a.envelope.slope, toLocal, see(colour, 0.5, THREE.DoubleSide), line(colour))) part.add(o);
     cuts.set(c.kind, part);
     group.add(part);
   }

@@ -137,7 +137,7 @@ Engine rule for non-road edges, set by the design's total height H:
 ## D13. 12 m front open space: check the cl.53 exemption. Arka.
 - BMA Ord. cl.52(6): a building over 2 storeys or over 8 m needs a clear front space ≥ 6 m; over 3 storeys, ≥ 12 m. Residential buildings of up to 3 storeys that are not on a public road are exempt. *(The 6 m tier was missing until Codex's check, 2026-12-16.)* That space must run continuously for at least 1/6 of the building's perimeter and connect to a 6 m internal road.
 - Cl.53 exempts a building on a public road if its road-facing side is longer than 1/8 of the building's perimeter and lies within 20 m of the road.
-- The tool runs the cl.53 test on each design. If the design passes, it needs no front space. If it fails, the 6 m or 12 m space is required, by storeys. Engine: the 6 m tier is not in `zone.ts` yet (T12). The checklist shows which case applied.
+- The tool runs the cl.53 test on each design. If the design passes, it needs no front space. If it fails, the 6 m or 12 m space is required, by storeys. Engine: both tiers are in `zone.ts` (T16 b). Offices need the front space by use, at any size (D21, D31). The checklist shows which case applied, and lists the continuity, the 6 m internal road and the 5 m clear height as "Not checked" (T16 c).
 
 ## D14. Parking (BMA Ord. cl.83–85, S4). Checklist and floor area only.
 - Condo with units ≥ 60 m²: 1 space per unit (cl.84(3)). Large building: 1 space per 120 m² of floor area (cl.84(16)). Use whichever gives more (cl.84(16), cl.85).
@@ -154,7 +154,7 @@ Engine rule for non-road edges, set by the design's total height H:
 
 ## D17. Zone boundary data. Lead, pending T1; demo plot moved on Codex's check.
 - The BMA city-planning GIS (cityplangis.bangkok.go.th) reset the connection when we tried to reach it from India. The BMA web portal served HTML in place of a PDF. Our reviewers, in Bangalore, may meet the same block.
-- Plan: digitise one Y.10 area by hand from the official plan map, ship it as a static GeoJSON file, and label it "traced from the 2013 plan map". If the user draws a plot outside it, the tool warns.
+- Plan: digitise one Y.10 area by hand from the official plan map, ship it as a static GeoJSON file, and label it "traced from the 2013 plan map". If the user draws a plot outside it, the tool warns. **Done for ย.10-4** (Codex, `public/zone-y10-4.geojson`, `research/zone-y10-4.md`); the page draws it and warns (D32).
 - **The first demo plot was not in Y.10.** The default plot off Sukhumvit Soi 12 was placed before any zone map was read. Codex checked it against the BMA's 2013 district sheet 1033 (Khlong Toei): all five corners lie 111–164 m south of Sukhumvit, inside the 200 m strip that the plan's annex puts in **พ.5-4 (commercial)**, not ย.10 (`research/zone-check.md`).
 - **Fix (2026-12-16):** the default is now a 1,736 m² plot in **ย.10-4**, Watthana, on sheet 1039 (`research/zone-check.md`), about 0.6 km north-east of the old one. Checks:
   - the พ.5-3 strip along Asok Montri ends 200 m east of Asok's eastern right-of-way (annex p.196); the plot's corners are 275–320 m from the Asok carriageway, so it clears the line by about 65 m, at least 35 m allowing for the uncertainty in Asok's edge (Codex);
@@ -195,12 +195,13 @@ Engine rule for non-road edges, set by the design's total height H:
 ## D21. Office setbacks and front space: the same numbers as condos, with two differences
 - **Is an office a commercial building? Re-read after Codex's check.** The BMA ordinance defines *office* (สำนักงาน, cl.4(91), "a building used as a place of work") and *commercial building* (อาคารพาณิชย์, cl.4(106), "used for commerce or business services") separately. The definitions overlap, and the ordinance's own parking clause settles which way. Cl.83(18) gives the commercial rate "except where already specified in this clause", and cl.83(6) is the office rate. An exception for offices is needed only if offices are commercial buildings. So: an office is a commercial building, and where the ordinance gives offices a rule of their own, that rule wins. MR 55 cl.1 uses the same wording.
 - What depends on the classification, rule by rule:
+  - Front space (cl.52(6)): commercial buildings are listed by use, so an office needs the 6 m or 12 m front space at any size, unless cl.53 exempts it (D13, D31).
   - Road setback (cl.50 para 2): it applies anyway to any building over 2 storeys or 8 m, or any large building. Every office design meets that. The classification would matter only for a 1–2 storey office, which the tool does not generate. The earlier line "any height" was right but beside the point, so it is withdrawn.
   - Open space 10 % (BMA cl.52(2), MR 55 cl.33(2)): both clauses end "and other buildings not used as homes", so an office is covered either way.
   - Rear walkway (cl.52(7)): this rule depends on the classification. It applies (see below).
   - Parking (cl.84(6)): offices have their own rate (D22).
 - **Rear walkway:** BMA cl.52(7) requires commercial buildings to keep an uncovered walkway behind the building, at least 2 m wide and connected through. An office is a commercial building (above), so the walkway applies. It is a 2 m strip along the rear boundary, which in practice falls inside the 3 m or 6 m side setback (D11), so it binds only on paper. It goes on the checklist.
-- Unchanged: the window and boundary setbacks (D11), the high-rise and extra-large rules (D6, D7), the height plane (D10), and the 6 m / 12 m front space or the cl.53 exemption (D13).
+- Unchanged: the window and boundary setbacks (D11), the high-rise and extra-large rules (D6, D7), the height plane (D10), and the cl.53 exemption (D13).
 
 ## D22. Office parking (BMA cl.83(6), cl.84(6), cl.84(16), cl.85)
 - **Trigger:** cl.83(6) requires office parking only when the office rooms total at least 300 m². Below that, the office rate does not apply. The large-building rate still applies if the building is large (D6). Above it: **1 space per 60 m²** (cl.84(6)). The area counts the office rooms and leaves out toilets, lifts, vaults and unoccupied document stores (cl.83, last paragraph).
@@ -231,14 +232,15 @@ Engine rule for non-road edges, set by the design's total height H:
 - The right-of-way stays a user input (D8). OSM almost never records it in Bangkok.
 - The demo plot is the exception: it starts on side 1, checked on the map (D17), because the tiles and the offline copy disagree on its nearest mapped road (side 3 online, side 1 offline). A new drawing guesses again. Lead, 2026-12-16.
 
-## D27. Each rule's part of the allowed space is shown on its own; open space as an even band. Course.
-- The brief asks that "each rule visibly changes" the allowed space. The page lists four rules with what each takes away. Pointing at a rule, tapping it, or pointing at its row on a design's checklist or in the map key shows its part in 3D:
+## D27. Each rule's part of the allowed space is shown on its own; open space as an even band. Course; the fifth rule and the low band are Arka's.
+- The brief asks that "each rule visibly changes" the allowed space. The page lists up to five rules with what each takes away. Pointing at a rule, tapping it, or pointing at its row on a design's checklist or in the map key shows its part in 3D:
   - the road setback strip and the side setback strips, at every height of the space;
   - for the height limit (D10), the steps cut off above the height where the slope meets the road setback, with the true slope drawn over them;
+  - when the road is too narrow, or the frontage too short, for a high-rise (D6, D7; MR 33 cl.2), the space a high-rise of the same floor area would have had above the cap. This row shows only when the road is what stops a high-rise; when 6 m high-rise setbacks leave no room on the plot, the plot's shape stops it and there is nothing to show;
   - for open space (D12), the ground the setbacks do not already leave open.
 - Each part is what that rule removes by itself. A corner within both setbacks shows in both.
-- Open space: the rules fix how much ground stays open, not where. When the setbacks leave too little, the rest is drawn as an even band just inside them, and the row says the band is one way to place it. The band runs the full height of the space, since open space must stay uncovered.
-- Not shown as a part: the floor area ratio (an amount, with no place), and the class limits (D6, D7) that stop the space under 23 m on a narrow road. That second one does change the space's shape; it could be a fifth row.
+- Open space: the rules fix how much ground stays open, not where. When the setbacks leave too little, the rest is drawn as an even band just inside them, and the row says the band is one way to place it. The band is drawn as a 1 m strip on the ground: open space is ground, and on a large plot a full-height band read as a wall (Arka).
+- Not shown as a part: the floor area ratio, which is an amount with no place.
 
 ## D28. Areas in whole square metres: each floor rounded up, the plot rounded down. Team.
 - Every floor area is rounded up to the next whole m² (`floorArea` in `src/engine/concepts.ts`), and the plot area down (`plotArea` in `src/geo.ts`, shared by the page and the engine). Totals are sums of the rounded floors.
@@ -266,6 +268,20 @@ Engine rule for non-road edges, set by the design's total height H:
   - BMA cl.54: **2 m** up to the 2nd storey or 9 m, **3 m** from the 3rd storey or above 9 m (D11).
 - **Corrected in this file:** D8 (right-of-way is land boundary to land boundary), D9 (the two clauses differ in coverage; D29), D11 (the 1.80 m roof-deck wall; MR 50 as the source of 6 m), D7 (the superseded 1992 test).
 - **Engine gaps found, filed as T16 (Team):** the road-setback trigger; the cl.52(6) front-space trigger and its unmeasured conditions; the cl.54 storey trigger; unmeasured access strips.
+
+## D31. Front space for small homes: exempt only when not beside a public way, and "beside" means within 20 m. Team; recorded by the lead.
+- BMA cl.52(6) exempts residential buildings of up to 3 storeys from the front space only when they are "ที่ไม่อยู่ริมทางสาธารณะ", not beside a public way (S4, Thai text). A home of up to 3 storeys **beside** a public way gets no exemption from this clause; it needs the front space if it is over 2 storeys or 8 m, unless cl.53 exempts it.
+- The ordinance does not say how near counts as "beside". Team takes the **20 m** of cl.53, the same ordinance's test for a building on a public road. A home within 20 m of the road counts as beside it.
+- Condominiums count as residential buildings (อาคารอยู่อาศัย, BMA cl.4(112)), so the exemption can reach a small condo.
+- Offices and other commercial buildings are listed in cl.52(6) by use, so they need the front space at any size (D21).
+- Still stricter than the law: the 1/6-of-perimeter share counts only the space on the road side; cl.52(6) also lets connected side space count.
+
+## D32. The ย.10-4 outline on the map, and a warning for plots outside it. Lead; Arka's wording.
+- The page draws Codex's trace of ย.10-4 (D17) as a faint dashed line, with a row in the map key.
+- For each plot it measures the part inside the zone (polygon intersection in metres, `zoneShare` in `src/geo.ts`, test in `src/geo.test.ts`). The whole plot must be inside: the zone is concave, so testing corners alone is not enough.
+- Outside: "This plot is outside zone ย.10-4; the rules shown are for ย.10." Partly inside: "This plot is only partly inside zone ย.10-4; the rules shown are for ย.10." The rules shown do not change.
+- Slivers under 1 m² are ignored either way. The trace is map-level accurate (road edges and canal banks are offsets from OSM centrelines), so a plot within a few metres of the line can be misjudged; `research/zone-y10-4.md` lists each offset.
+- Other Y.10 areas are not traced, so a plot in another ย.10 area is reported as outside ย.10-4. That is true, and the rules shown would still be the right ones.
 
 ## Errors caught
 

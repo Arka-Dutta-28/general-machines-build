@@ -10,7 +10,7 @@ import {
   type GeoJSONStoreFeatures,
 } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
-import { plotArea, localFrame, type LngLat, type XY } from './geo';
+import { plotArea, localFrame, zoneShare, type LngLat, type XY } from './geo';
 import { createScene, dispose } from './scene';
 import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, sideNearestRoad, useSnapshot } from './site';
 import { buildMassing } from './envelope';
@@ -172,6 +172,17 @@ map.on('load', () => {
     return f?.geometry.type === 'Polygon' ? (f.geometry.coordinates[0].slice(0, -1) as LngLat[]) : null;
   };
 
+  // Zone ย.10-4 as Codex traced it from the 2013 plan (research/zone-y10-4.md), drawn faintly.
+  // A plot that is not wholly inside it gets a warning; the rules shown stay the Y.10 ones.
+  const ZONE_URL = new URL('zone-y10-4.geojson', document.baseURI).href;
+  let zoneRings: LngLat[][] | undefined;
+  map.addSource('zone', { type: 'geojson', data: ZONE_URL });
+  map.addLayer({
+    id: 'zone', type: 'line', source: 'zone',
+    paint: { 'line-color': '#8c5a2b', 'line-width': 2, 'line-opacity': 0.5, 'line-dasharray': [3, 2] },
+  });
+  fetch(ZONE_URL).then((r) => r.json()).then((f) => { zoneRings = f.geometry.coordinates; update(); }).catch(() => {});
+
   // The side marked as facing the road, drawn on the map.
   map.addSource('road-edge', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({
@@ -269,6 +280,13 @@ map.on('load', () => {
       const local = ring.map(localFrame(ring[0]).toLocal);
       $('plot-area').textContent = m2(plotArea(local));
       $('plot-corners').textContent = String(ring.length);
+      $('demo-note').hidden = !(ring.length === DEMO_PLOT.length && ring.every(([x, y], i) => Math.hypot(x - DEMO_PLOT[i][0], y - DEMO_PLOT[i][1]) < 1e-7));
+      const share = zoneRings && zoneShare(ring, zoneRings);
+      const warn = $('zone-warn');
+      warn.hidden = !share || share === 'inside';
+      warn.textContent = share === 'partly'
+        ? 'This plot is only partly inside zone ย.10-4; the rules shown are for ย.10.'
+        : 'This plot is outside zone ย.10-4; the rules shown are for ย.10.';
       syncEdges(ring);
       const request: Request = {
         id: ++seq,
@@ -286,6 +304,8 @@ map.on('load', () => {
       last = undefined;
       $('plot-area').textContent = '–';
       $('plot-corners').textContent = '–';
+      $('demo-note').hidden = true;
+      $('zone-warn').hidden = true;
       edgeSelect.innerHTML = '';
       (map.getSource('road-edge') as import('maplibre-gl').GeoJSONSource).setData({ type: 'FeatureCollection', features: [] });
       render();
@@ -302,6 +322,8 @@ map.on('load', () => {
       out('env-class', plotRing() ? '' : 'Draw a plot on the map to see what the rules allow.');
       out('gfa-cap', '');
       $('cuts').innerHTML = '';
+      $('rules-section').hidden = true;
+      $('legend-class-cap').hidden = true;
       errors.hidden = !last;
       errors.textContent = last && 'errors' in last.result ? last.result.errors.join(' ') : '';
       $('design').innerHTML = '';
@@ -322,14 +344,19 @@ map.on('load', () => {
       `${m(cap.minFrontage)} of frontage on a road at least ${m(cap.minRoadWidth)} wide` +
       `${cap.orStationWithin ? `, or a station within ${m(cap.orStationWithin)}` : ''} (${cap.source}).`);
     const f = a.envelope.assumes;
+    // Only name a stricter class when one is left: "of any height" with the zone's full floor area is already the strictest.
+    const more = [Number.isFinite(f.height) && 'taller', f.gfa < a.limits.zoneFloorArea - 1e-6 && 'larger'].filter(Boolean).join(' or ');
     out('env-class',
-      `Setbacks assume a building ${Number.isFinite(f.height) ? `up to ${h(f.height)} tall` : 'of any height'}${Number.isFinite(f.floors) ? ` and ${f.floors} storeys` : ''} with up to ${m2(f.gfa)} of floor area. ` +
-      'A taller or larger building falls into a stricter class (high-rise from 23 m, extra-large from 10,000 m²).');
+      `Setbacks assume a building ${Number.isFinite(f.height) ? `up to ${h(f.height)} tall` : 'of any height'}${Number.isFinite(f.floors) ? ` and ${f.floors} storeys` : ''} with up to ${m2(f.gfa)} of floor area.` +
+      (more ? ` A ${more} building falls into a stricter class (high-rise from 23 m, extra-large from 10,000 m²).` : ''));
 
     three.setOrigin(last.ring[0]);
     mass = buildMassing(a, view(), localFrame(last.ring[0]).toLocal);
     three.scene.add(mass.group);
     $('cuts').innerHTML = cutsHtml(a);
+    $('rules-section').hidden = view() !== 'envelope'; // a design shows its own checklist, whose rule rows light the same parts
+    $('legend-class-cap').hidden = !a.envelope.cuts.some((c) => c.kind === 'class-cap');
+    if (picked && !a.envelope.cuts.some((c) => c.kind === picked)) picked = null; // the road no longer refuses a high-rise
     $('design').innerHTML = view() === 'envelope' ? '' : designHtml(a.designs[view() as Kind], a);
     showRule();
   }
@@ -373,6 +400,10 @@ map.on('load', () => {
         'road-height': c.takes
           ? ['Height against road width', `Slopes back above ${h(c.value)}, ${zone.roadHeight.ratio} m up for each metre from the far side of the road`, `−${m3(c.takes)}`]
           : ['Height against road width', `Would start at ${h(c.value)}, above this space`, 'none'],
+        'class-cap': ['High-rise not allowed on this road', !c.access ? '' : (c.access.width < c.access.minRoadWidth
+          ? `A high-rise needs a road at least ${m(c.access.minRoadWidth)} wide; this one is ${m(c.access.width)}.`
+          : `A high-rise needs ${m(c.access.minFrontage)} of frontage on the road; this plot has ${m(c.access.frontage)}.`) +
+          ` The space stops at ${h(c.value)}`, `−${m3(c.takes)}`],
         'open-space': c.takes
           ? ['Open space', `${m2(c.value)} of the plot stays open. The rules say how much, not where: the band is one way to place it`, `−${m2(c.takes)}`]
           : ['Open space', `${m2(c.value)} of the plot stays open. The setbacks already leave that much`, 'none'],
@@ -439,7 +470,7 @@ map.on('load', () => {
   stationBox.addEventListener('change', update);
   $('views').addEventListener('change', render);
 
-  const EDIT_HINT = 'Drag a corner to move it, or the inside to move the plot. Tap a dot between corners to add a corner.';
+  const EDIT_HINT = 'Drag a corner, or the inside to move the plot. Tap a dot between corners to add one.';
   const hint = (text: string) => ($('hint').textContent = text);
 
   // Picking the road side and removing a corner both work the same way with a mouse or a finger:

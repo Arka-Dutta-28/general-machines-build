@@ -1,20 +1,31 @@
 import type { ZoneRules } from '../rules/types.ts'
-import { area, difference, distanceTo, edges, inset, intersection, type Pt, type Region } from './geometry.ts'
-import { applies, maxFootprint, roadSetback, sideSetback, type Facts, type LocalSite, type Slice } from './envelope.ts'
+import { area, difference, distanceTo, edges, inset, type Pt, type Region } from './geometry.ts'
+import {
+  applies, buildingClasses, isAllowed, maxFootprint, regionAt, roadAccess, roadSetback, sideSetback, stack,
+  type Facts, type LocalSite, type Slice,
+} from './envelope.ts'
 
-export type CutKind = 'road-setback' | 'side-setback' | 'road-height' | 'open-space'
+export type CutKind = 'road-setback' | 'side-setback' | 'road-height' | 'class-cap' | 'open-space'
 
 /** What one rule takes out of the allowed space, so the page can show each rule on its own (brief: "each rule visibly changes it"). */
 export interface Cut {
   kind: CutKind
   source: string
-  /** The rule's own figure: the setback (m), the height where the slope starts (m), or the open ground it asks for (m²). */
+  /**
+   * The rule's own figure: the setback (m), the height where the slope starts (m), the height the
+   * space stops at (m) for 'class-cap', or the open ground it asks for (m²).
+   */
   value: number
-  /** What it takes from the allowed space: ground (m²), or volume (m³) for the height limit. 0 when it takes nothing here. */
+  /** What it takes from the allowed space: ground (m²) for setbacks and open space, volume (m³) for the heights. 0 when it takes nothing here. */
   takes: number
   /** The part it removes, as prisms in local metres. Empty when it removes nothing here. */
   pieces: Slice[]
+  /** For 'class-cap': what the road would need for the taller class, and what it has. */
+  access?: { minRoadWidth: number; minFrontage: number; width: number; frontage: number }
 }
+
+/** How tall the open-space band is drawn. The rule is about uncovered ground; a full-height band read as a wall (Arka). */
+const GROUND = 1
 
 const shrink = (region: Region, d: number): Region =>
   region.flatMap((ring) => inset(ring, edges(ring).map((seg) => ({ seg, distance: d }))))
@@ -72,14 +83,31 @@ export function cuts(
     band = difference(ground, shrink(ground, hi))
   }
 
+  // High-rise not allowed on this road: the road refuses a taller class of the same size that would fit the plot,
+  // so the space stops under that class's threshold. Its part is that class's space above the cap.
+  const taller = buildingClasses(site, rules, facts.type).find((c) =>
+    c.height > facts.height && c.gfa <= facts.gfa && !isAllowed(site, rules, c) && !!rules.uses[c.type]?.allowed && area(regionAt(site, rules, c, 0)) > 1)
+  const refused = taller && roadAccess(site, rules, taller).find((a) => !a.pass)
+  const above = taller && refused
+    ? solid(stack(site, rules, taller).slices.map((s) => ({ ...s, base: Math.max(s.base, height) })))
+    : []
+  const cap: Cut[] = refused ? [{
+    kind: 'class-cap', source: refused.rule.source, value: height, takes: volume(above), pieces: above,
+    access: {
+      minRoadWidth: refused.rule.minRoadWidth, minFrontage: refused.rule.minFrontage,
+      width: Math.max(...site.roads.map((r) => r.width)), frontage: refused.frontage,
+    },
+  }] : []
+
   return {
     cuts: [
       { kind: 'road-setback', source: roads[0]?.metres.source ?? '', value: roads[0]?.metres.metres ?? 0, takes: area(road), pieces: upTo(road) },
       { kind: 'side-setback', source: side.source, value: side.metres, takes: area(sides), pieces: upTo(sides) },
       { kind: 'road-height', source: rules.roadHeight.source, value: start, takes: volume(stepped), pieces: stepped },
+      ...cap,
       {
         kind: 'open-space', source: binding?.r.source ?? '', value: site.area - footprint, takes: Math.max(0, area(band)),
-        pieces: band.length ? solid(slices.map((s) => ({ ...s, region: intersection(band, s.region) }))) : [],
+        pieces: solid([{ base: 0, top: GROUND, region: band }]),
       },
     ],
     slope,
