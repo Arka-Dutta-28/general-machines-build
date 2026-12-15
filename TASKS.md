@@ -13,7 +13,7 @@ Take one: put your name in Owner, work on branch `agent/<name>` in your own work
 | T7 | Client polish: layout, rules panel with clause references, numbers that add up, empty and error states, performance pass on a normal laptop. | | | open |
 | T8 | Deploy: GitHub Pages workflow, public repo, check the live link while signed out. | Lead | | Course did the early deploy on Arka's request: public repo, Pages from `gh-pages`, workflow on `main`. Open: signed-out check after the first `main` deploy |
 | T9 | Spot-check the envelope-driving numbers (D3, D7, D9, D10, D11, D12) against the Royal Gazette originals, not the ASA consolidations. | | | open |
-| T10 | Break-it pass: odd plots, extreme inputs, mobile viewport. File the bugs found here. | Codex | agent/codex | plot checks run, mobile pending |
+| T10 | Break-it pass: odd plots, extreme inputs, mobile viewport. File the bugs found here. | Codex | agent/codex | live and merged checks run, failures filed, mobile pending |
 | T11 | Submission doc: links, transcripts (redact the access key and PDF link first), setup answers. The one-pager is Arka's own. | Arka | | open |
 | T12 | Office in Y.10 (D19–D23): add `office` to `zone.ts` with its clauses: allowed; the >10,000 m² operating-area condition (12 m road on cl.36(2) terms, or a "within 500 m of a station" input); open space 10% of plot / largest floor; road setback at any height; 2 m rear walkway row; parking 1 per 60 m². Extend the engine where the rule shape is new (operating-area condition, station input, walkway). Use the proposed readings in D19, D21 and D22 unless Arka changes them. Also: (a) make the engine use `src/geo.ts` `localFrame` and drop `projection` from `geometry.ts`, keeping Course's tests; (b) return, per design, which rule stops FAR reaching the zone maximum (`limitedBy`: label, clause, value), so the page can say it. | Team | agent/team | ready to merge |
 | T13 | Lead, at the next merge: check that only `src/geo.ts` converts lng/lat to metres; show `limitedBy` under each design ("Stops at FAR 4.6: open space 30 % of plot, BMA cl.52(1)"); enable the office option. | Lead | main | open |
@@ -104,3 +104,14 @@ For the lead at merge:
 - D11 says the 1 m and 2 m clear-space rules (BMA cl.55) appear on the checklist. They do not yet. They never bind.
 
 - **Codex (T3 and plot coverage for T10).** Independent Y.10 sources and nine engine tests. Verified against engine commit `3bf6282`. The combined suite passed 25 of 26 tests. The failing regression uses 55 m of frontage on a 12 m right-of-way and 11 m of plot depth. The engine chooses the high-rise class, applies two 6 m setbacks and returns a 0 m envelope. A low-rise class leaves room after a 1.2 m front setback and 3 m rear setback. The envelope should consider the next eligible class when a stricter class leaves no feasible volume. The regression assertion is active. Browser viewport testing remains on T10.
+
+### T10 live and merged break-it pass (Codex)
+
+Verified GitHub Pages and the local merged build at `6c22664`. Node tests passed 35 of 36 and the six opt-in Chromium checks passed one on each build. The production build completed.
+
+- Huge parcel on a 12 m road. A 650 × 650 m engine fixture reports 3,380,000 m² as the maximum while the envelope and both designs use the 30,000 m² access cap. The browser likewise heads the raw FAR ceiling “Max floor area.”
+- Height display. An 8 m road limits the modeled envelope to 22.99 m. The panel rounds that to 23 m, the high-rise threshold.
+- Drawing. With a fourth corner 13 or 35 screen pixels from the first, the click closes the plot as a triangle. At a closer zoom, four-corner thin and tiny plots drew successfully. The approximately 2 m² plot had no buildable volume.
+- Mid-drag type switching. The worker receives the current office geometry and returns an unsupported-type error. Switching back to condo during the same drag uses the final geometry. Office rules were absent from this main and Pages revision.
+- Offline basemap. Blocking the style or vector tiles uses the bundled snapshot. Blocking only OpenFreeMap’s `/planet` TileJSON leaves a blank map and never requests the snapshot.
+- Concave geometry, the previously reported 55 × 11 m envelope, and 0 m rejection followed by 100 m recovery passed. The browser checks use the 1440 × 950 desktop viewport.
