@@ -232,3 +232,13 @@ Engine rule for non-road edges, set by the design's total height H:
 - MR 33 cl.2: a search summary said 10 m of right-of-way for buildings > 30,000 m². The primary text says 18 m (D7).
 - MR 55: a search summary called the clause numbers 44 and 45 "inconsistent". Cl.44 is the general rule and cl.45 is the two-road case (D10).
 - The first summary attributed "FAR 7–8 for Y.9 and Y.10" to a property commentator. The plan text gives exactly 7 (Y.9, cl.16) and 8 (Y.10, cl.17).
+
+## D27. Each rule's part of the allowed space is shown on its own; open space as an even band. Course.
+- The brief asks that "each rule visibly changes" the allowed space. The page lists four rules with what each takes away. Pointing at a rule, tapping it, or pointing at its row on a design's checklist or in the map key shows its part in 3D:
+  - the road setback strip and the side setback strips, at every height of the space;
+  - for the height limit (D10), the steps cut off above the height where the slope meets the road setback, with the true slope drawn over them;
+  - for open space (D12), the ground the setbacks do not already leave open.
+- Each part is what that rule removes by itself. A corner within both setbacks shows in both.
+- Open space: the rules fix how much ground stays open, not where. When the setbacks leave too little, the rest is drawn as an even band just inside them, and the row says the band is one way to place it. The band runs the full height of the space, since open space must stay uncovered.
+- Not shown as a part: the floor area ratio (an amount, with no place), and the class limits (D6, D7) that stop the space under 23 m on a narrow road. That second one does change the space's shape; it could be a fifth row.
+
