@@ -188,4 +188,4 @@ Verified GitHub Pages and the local merged build at `6c22664`. Node tests passed
 - For DECISIONS.md:
   - D9 and T16 say MR 55 cl.41 names large buildings. It does not. BMA cl.50 does. Both apply, so the result is the same.
   - D11 says the BMA cl.55 clear space never binds. That is true beside neighbours, but not on the road side. The 1 m is now in the engine.
-  - **Open:** cl.55 asks for 2 m when the building is over 15 m. On a road 10 to 20 m wide the band gives only 1 to 2 m, so a building of 15 to 23 m can stand too close. This was there before T16. It needs a decision: must the clear space be inside the plot on the road side?
+  - **Open:** cl.55 asks for 2 m when the building is over 15 m. On a road 8 to 20 m wide the band gives only 1 to 2 m, so a building of 15 to 23 m can stand too close: 7 of 385 passing designs on the random plots do. This was there before T16. It needs a decision: must the clear space be inside the plot on the road side?
