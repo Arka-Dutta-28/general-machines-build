@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-16 (agent/course T15 and T7, agent/team T14 and T5, agent/codex office check merged; deployed)
+1. Works: the answer has its own card with a map key and a loading state (Course); the plot closes only on its first corner or Finish, and the map goes offline when OpenFreeMap's TileJSON fails (T15); the stated maximum is capped by road access, with the reason shown (T14); towers come out wider and lower (T5).
+2. Tests: 42 pass, 0 fail, 0 to-do. The huge-plot test passes now that T14 is in. Codex's live tests 3 and 6 (T15) passed on Course's branch.
+3. Rules: Codex's independent office check is in `research/codex-office-check.md`. It agrees with D19 to D23 and adds three cautions not yet in DECISIONS.md: operating area includes outdoor work areas; a 12 m width alone leaves the other cl.36 conditions unchecked; cl.84(16) takes the larger of 1 space per 120 m² and the summed use counts.
+4. Next: Codex re-runs `tests/live-break-it.mjs` against the live site; T1 (trace Y.10), T5 (closer to FAR 8), T9 (Gazette spot-check), mobile check (T10), write-up (T11, Arka).
+5. Weak: neither the demo plot nor the Soi 31 office example is checked against the Y.10 map; the station input is the user's word.
+
 ## 2026-12-16 (agent/team T12 and agent/codex break-it tests merged, T13 done; deployed)
 1. Works: Office is on the menu with its own rules (D19 to D23); a "platform within 500 m (assumed)" tick box lifts the 10,000 m² office cap; heights never round up across a threshold (22.99 m reads 22.9 m); each design names the rule that stops it short of FAR 8; one lng/lat-to-metres conversion.
 2. Tests: 38 pass, 1 known failure marked todo (T14, huge-plot maximum ignores the 30,000 m² cap). Codex's browser checks are opt-in in `tests/live-break-it.mjs`.
