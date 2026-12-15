@@ -7,9 +7,9 @@ Take one: put your name in Owner, work on branch `agent/<name>` in your own work
 | T1 | Trace one Y.10 area from the official 2013 plan map into `public/data/zone-y10.geojson`. Pick a demo plot in it. Check that it lies outside airport height zones and BMA no-build areas (D16, D17). Prefetch OSM buildings and roads for the area if the basemap lacks them. | | | open |
 | T2 | Rules engine `src/rules/`: pure functions from DECISIONS.md D3–D15. Input: plot (lng/lat ring), road edge index, right-of-way, type. Output: limits, envelope slices, checks. No DOM. | Team | agent/team | ready to merge |
 | T3 | Tests for T2, written from DECISIONS.md, not from the code. Hand-worked cases: rectangle on a 8 m road (capped below high-rise), on a 12 m road, on a 20 m road; a concave L plot; a plot under 12 m frontage; FAR and open-space totals that add up. | Codex | | open |
-| T4 | Map shell: Vite + MapLibre, 3D basemap buildings, draw and edit a polygon, pick the road edge, road-width and type controls. Live wiring to T2. | Course | agent/course | part done: shell, drawing, site layer. Open: road edge, width, type controls, wiring to T2 |
+| T4 | Map shell: Vite + MapLibre, 3D basemap buildings, draw and edit a polygon, pick the road edge, road-width and type controls. Live wiring to T2. | Course, Lead | agent/course, main | done: shell, drawing, site layer (Course); road edge, width, type controls, worker wiring to T2 (Lead, on main). Open: pick the road edge by clicking the map |
 | T5 | Designs: at least 2 massing generators (tower on podium; slab along the road; L or courtyard) that fit inside the envelope and hit a target FAR. Floor-by-floor areas and a checklist per design. | Team | agent/team | tower on podium and slab ready to merge. Open: L or courtyard |
-| T6 | 3D rendering of envelope and designs as fill-extrusion layers. Highlight the part of the envelope each rule cuts. | | | open |
+| T6 | 3D rendering of envelope and designs as fill-extrusion layers. Highlight the part of the envelope each rule cuts. | Lead | main | part done: envelope slices and design blocks in the three.js layer. Open: per-rule highlight; fill-extrusion vs three.js still for Arka (Course note) |
 | T7 | Client polish: layout, rules panel with clause references, numbers that add up, empty and error states, performance pass on a normal laptop. | | | open |
 | T8 | Deploy: GitHub Pages workflow, public repo, check the live link while signed out. | Lead | | Course did the early deploy on Arka's request: public repo, Pages from `gh-pages`, workflow on `main`. Open: signed-out check after the first `main` deploy |
 | T9 | Spot-check the envelope-driving numbers (D3, D7, D9, D10, D11, D12) against the Royal Gazette originals, not the ASA consolidations. | | | open |
@@ -65,3 +65,10 @@ Merge hazards:
 - `package.json`: add `clipper-lib`, `@types/clipper-lib`, `@types/geojson` and `@types/node` to the list on `agent/course`.
 - The placeholder fields `zone.maxHeightM` and `zone.setbacksM` are gone, so `src/envelope.ts` on `agent/course` must switch to the slices from `analyse`.
 - Both branches project from the first plot corner on the WGS84 ellipsoid, so local metres agree. `src/geo.ts` can replace `projection` here.
+
+### Merge of agent/course and agent/team, plus wiring (Lead, `main`)
+- Conflicts: `zone.ts` from team (sourced), `package.json` and `tsconfig.json` unioned (`esModuleInterop` added for clipper-lib), lock file regenerated, TASKS rows and notes kept from both.
+- `src/engine.worker.ts` runs `analyse` off the main thread; latest request wins during a drag.
+- `src/envelope.ts` now draws `analyse` slices and design blocks; the placeholder is gone.
+- Panel: road side (dropdown, drawn in orange on the map), right-of-way (default 12 m, labelled a guess, D8), type (office and hotel refused, not researched), view switch, checklist with clause per row.
+- Seen in a browser on the demo plot: tower 4.63 FAR, slab 3.81 FAR, both pass. Neither approaches FAR 8; that belongs to T5.

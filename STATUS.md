@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-16 (agent/course and agent/team merged, engine wired, deployed)
+1. Works: draw any plot on a 3D Bangkok map, mark the road side and width, and see the allowed space and two designs, each with a pass/fail checklist naming its clause. Updates live while dragging.
+2. The engine runs in a background worker, so dragging stays smooth even on odd plots.
+3. Weak: designs stop well short of the allowed floor area (FAR 4.6 and 3.8 of 8 on the demo plot). The demo plot is not yet checked against the real Y.10 map.
+4. Next: T1 (trace Y.10, move the demo plot), T5 (designs that use the allowed floor area), T3 tests, then polish.
+5. Open for Arka: three.js or map extrusions for the 3D (Course note in TASKS.md); office and hotel are refused until researched.
+
 ## 2026-12-16 (D11 corrected after Codex review)
 1. Works: still research only; no code yet.
 2. Fixed: window setback for a building over 9 m and under 23 m is 3 m on every floor, not 2 m below 9 m. Codex caught it (MR 55 cl.50(2)). D11 updated.
