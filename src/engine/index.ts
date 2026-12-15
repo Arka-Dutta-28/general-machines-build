@@ -1,11 +1,13 @@
-import type { Feature, MultiPolygon, Polygon } from 'geojson'
+import type { Feature, MultiPolygon, Polygon, Position } from 'geojson'
 import type { BuildingType, ZoneRules } from '../rules/types.ts'
-import { area, type Pt, type Ring } from './geometry.ts'
-import { accessCap, envelope, maxFootprint, readSite, type AccessCap, type Facts, type Site } from './envelope.ts'
+import { area, polygons, type Pt, type Region, type Ring } from './geometry.ts'
+import { accessCap, envelope, maxFootprint, readSite, type AccessCap, type Facts, type Site, type Slice } from './envelope.ts'
 import { concept, type Concept, type Kind } from './concepts.ts'
+import { cuts, type Cut } from './cuts.ts'
 
 export type { Site, Facts } from './envelope.ts'
 export type { Check, Concept, Kind, LimitedBy } from './concepts.ts'
+export type { CutKind } from './cuts.ts'
 
 /** Extrude `geometry` from `base` to `top`, both in metres above the ground. */
 export type Block = Feature<Polygon, { name: string; base: number; top: number; floors: number; floorHeight: number; floorArea: number }>
@@ -23,8 +25,15 @@ export interface Analysis {
     cappedBy: AccessCap | null
     maxFootprint: number; minOpenSpace: number; minPlanted: number
   }
-  /** `assumes` is the building size whose setbacks the envelope uses. */
-  envelope: { height: number; assumes: Facts; slices: EnvelopeSlice[] }
+  /**
+   * `assumes` is the building size whose setbacks the envelope uses. `cuts` is what each rule takes
+   * out of it. `slope` is the road-width height limit over the plot; each point is [lng, lat, height].
+   */
+  envelope: {
+    height: number; assumes: Facts; slices: EnvelopeSlice[]
+    cuts: (Omit<Cut, 'pieces'> & { pieces: EnvelopeSlice[] })[]
+    slope: MultiPolygon
+  }
   /** Null when no building of that kind fits the plot. */
   designs: Record<Kind, Design | null>
 }
@@ -36,10 +45,18 @@ export function analyse(input: Site, type: BuildingType, rules: ZoneRules): Anal
   if ('errors' in read) return read
   const { site } = read
   const polygon = (r: Ring): Pt[][] => [[...r, r[0]].map(site.toLngLat)]
+  const multi = (region: Region, at = (p: Pt): Position => site.toLngLat(p)) =>
+    polygons(region).map((rings) => rings.map((r) => [...r, r[0]].map(at)))
+  const slice = (s: Slice): EnvelopeSlice => ({
+    type: 'Feature',
+    geometry: { type: 'MultiPolygon', coordinates: multi(s.region) },
+    properties: { base: s.base, top: s.top, area: area(s.region) },
+  })
   const env = envelope(site, rules, type)
   const maxFloorArea = env.maxGfa
   // At full floor area. A smaller building may cover a little more.
   const footprint = maxFootprint(site, rules, { ...env.facts, gfa: maxFloorArea })
+  const each = cuts(site, rules, env.facts, env.slices, env.height, footprint, maxFloorArea)
   const perFloorArea = rules.openSpace.filter((r) => r.of === 'total floor area').reduce((m, r) => Math.max(m, r.min), 0)
 
   const design = (kind: Kind): Design | null => {
@@ -69,12 +86,9 @@ export function analyse(input: Site, type: BuildingType, rules: ZoneRules): Anal
     envelope: {
       height: env.height,
       assumes: env.facts,
-      // An inset never has holes: every strip it removes touches the plot's outline.
-      slices: env.slices.map((s) => ({
-        type: 'Feature',
-        geometry: { type: 'MultiPolygon', coordinates: s.region.map(polygon) },
-        properties: { base: s.base, top: s.top, area: area(s.region) },
-      })),
+      slices: env.slices.map(slice),
+      cuts: each.cuts.map((c) => ({ ...c, pieces: c.pieces.map(slice) })),
+      slope: { type: 'MultiPolygon', coordinates: multi(each.slope, (p) => [...site.toLngLat(p), each.heightAt(p)]) },
     },
     designs: { 'tower-on-podium': design('tower-on-podium'), slab: design('slab') },
   }

@@ -38,6 +38,14 @@ export const area = (region: Region) => Math.abs(region.reduce((s, r) => s + sig
 export const largest = (region: Region): Ring | undefined =>
   region.filter((r) => signedArea(r) > 0).sort((a, b) => signedArea(b) - signedArea(a))[0]
 
+/** A region as polygons: each outer ring, then the holes that lie inside it. */
+export function polygons(region: Region): Ring[][] {
+  const out = region.filter((r) => signedArea(r) > 0).map((r) => [r])
+  for (const hole of region.filter((r) => signedArea(r) <= 0))
+    (out.find(([outer]) => inside(hole[0], [outer])) ?? out[0])?.push(hole)
+  return out
+}
+
 export const edges = (r: Ring): Seg[] => r.map((p, i) => [p, r[(i + 1) % r.length]])
 export const length = ([a, b]: Seg) => Math.hypot(b[0] - a[0], b[1] - a[1])
 
