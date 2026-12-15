@@ -11,6 +11,11 @@
   --mass: #e8e2d6;
   --mass-edge: #5f6b73;
   --existing: #cfc9bf;
+  /* What each rule takes away: keep in step with CUT_COLOURS in envelope.ts. */
+  --road-setback: #f08c00;
+  --side-setback: #7048e8;
+  --road-height: #d6336c;
+  --open-space: #2f9e44;
   --left: clamp(290px, 23vw, 330px);
   --right: clamp(320px, 25vw, 360px);
   --gap: 16px;
@@ -352,6 +357,75 @@ input[type='number'] {
   font-size: 12px;
 }
 
+/* What each rule takes away. Any row tied to a rule (here, on a checklist, in the key) lights its part in 3D. */
+.cuts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.cuts li {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  column-gap: 10px;
+  align-items: baseline;
+  padding: 8px 6px;
+  border-top: 1px solid var(--line);
+}
+
+.cuts li:first-child {
+  border-top: 0;
+}
+
+.cuts .sw {
+  grid-row: span 2;
+  align-self: start;
+  margin-top: 2px;
+}
+
+.cuts .what {
+  font-weight: 600;
+}
+
+.cuts small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.cuts .takes {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.cuts .src {
+  grid-column: 2 / 4;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+[data-rule] {
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+[data-rule]:hover,
+[data-rule].on {
+  background: var(--wash);
+}
+
+[data-rule][aria-pressed='true'] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.checks li[data-rule] {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
 /* Map key, over the map next to the inputs card, clear of the attribution row. */
 .legend {
   position: fixed;
@@ -362,6 +436,19 @@ input[type='number'] {
   background: rgb(255 255 255 / 0.94);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 16px rgb(0 0 0 / 0.08);
   font-size: 12.5px;
+}
+
+.legend summary {
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.legend[open] summary {
+  margin-bottom: 6px;
 }
 
 .legend ul {
@@ -395,6 +482,24 @@ input[type='number'] {
 .sw.space { border: 1px solid var(--accent); background: rgb(11 114 133 / 0.3); }
 .sw.mass { border: 1px solid var(--mass-edge); background: var(--mass); }
 .sw.existing { background: var(--existing); }
+.sw.road-setback { border: 1px solid var(--road-setback); background: rgb(240 140 0 / 0.4); }
+.sw.side-setback { border: 1px solid var(--side-setback); background: rgb(112 72 232 / 0.4); }
+.sw.road-height { border: 1px solid var(--road-height); background: rgb(214 51 108 / 0.4); }
+.sw.open-space { border: 1px solid var(--open-space); background: rgb(47 158 68 / 0.4); }
+
+.legend-head {
+  margin: 10px 0 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.legend li[data-rule] {
+  margin: 0 -4px;
+  padding: 1px 4px;
+}
 
 /* Loading and working state: a quiet label at the top of the map, between the cards. */
 .status {

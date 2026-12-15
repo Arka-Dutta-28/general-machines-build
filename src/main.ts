@@ -10,13 +10,12 @@ import {
   type GeoJSONStoreFeatures,
 } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
-import type { Object3D } from 'three';
 import { area, localFrame, type LngLat, type XY } from './geo';
 import { createScene, dispose } from './scene';
 import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, sideNearestRoad, useSnapshot } from './site';
 import { buildMassing } from './envelope';
 import { zone } from './rules/zone';
-import type { Analysis, Check, Design, Kind, LimitedBy } from './engine/index.ts';
+import type { Analysis, Check, CutKind, Design, Kind, LimitedBy } from './engine/index.ts';
 import type { BuildingType } from './rules/types.ts';
 import type { Request } from './engine.worker.ts';
 
@@ -34,6 +33,7 @@ const h = (n: number) => {
   return over === undefined ? `${down.toLocaleString('en-US')} m` : `just over ${over} m`;
 };
 const m2 = (n: number) => `${Math.round(n).toLocaleString('en-US')} m²`;
+const m3 = (n: number) => `${Math.round(n).toLocaleString('en-US')} m³`;
 const unit = (n: number, u: Check['unit'], height = false) =>
   u === 'm²' ? m2(n) : u === 'm' ? (height ? h(n) : m(n)) : u === 'x' ? `${n.toFixed(2)}` : `${n.toFixed(1)} %`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -77,6 +77,8 @@ const pad = () => {
 pad();
 addEventListener('resize', pad);
 $('zone-name').textContent = zone.name;
+// On a phone the key would cover the plot, so it starts folded (the 640 px breakpoint in style.css).
+if (innerWidth <= 640) ($('legend') as HTMLDetailsElement).open = false;
 if (import.meta.env.DEV) Object.assign(window, { map }); // for poking at it from the console
 
 // If OpenFreeMap fails, show a plain ground with the OSM snapshot of the demo area that ships with the site.
@@ -162,7 +164,7 @@ map.on('load', () => {
   draw.start();
 
   let plotId: string | number | undefined;
-  let mass: Object3D | undefined;
+  let mass: ReturnType<typeof buildMassing> | undefined;
   let last: { ring: LngLat[]; result: Result } | undefined;
 
   const plotRing = (): LngLat[] | null => {
@@ -291,7 +293,7 @@ map.on('load', () => {
   }
 
   function render() {
-    if (mass) three.scene.remove(mass), dispose(mass), (mass = undefined);
+    if (mass) three.scene.remove(mass.group), dispose(mass.group), (mass = undefined);
     const errors = $('errors');
     const out = (id: string, text: string) => ($(id).textContent = text);
     legend();
@@ -299,6 +301,7 @@ map.on('load', () => {
       for (const id of ['max-gfa', 'env-height', 'max-footprint', 'min-open']) out(id, '–');
       out('env-class', plotRing() ? '' : 'Draw a plot on the map to see what the rules allow.');
       out('gfa-cap', '');
+      $('cuts').innerHTML = '';
       errors.hidden = !last;
       errors.textContent = last && 'errors' in last.result ? last.result.errors.join(' ') : '';
       $('design').innerHTML = '';
@@ -323,9 +326,58 @@ map.on('load', () => {
 
     three.setOrigin(last.ring[0]);
     mass = buildMassing(a, view(), localFrame(last.ring[0]).toLocal);
-    three.scene.add(mass);
+    three.scene.add(mass.group);
+    $('cuts').innerHTML = cutsHtml(a);
     $('design').innerHTML = view() === 'envelope' ? '' : designHtml(a.designs[view() as Kind], a);
+    showRule();
+  }
+
+  // A rule row, in the list of what each rule takes away or on a design's checklist, shows that
+  // rule's part of the allowed space in 3D: while the mouse is over it, or until it is tapped again.
+  const rowOf = (kind: CutKind) => `data-rule="${kind}" role="button" tabindex="0" aria-pressed="false"`;
+  const RULE_OF: [RegExp, CutKind][] = [
+    [/^road-setback/, 'road-setback'], [/^side-setback$/, 'side-setback'], [/^road-height$/, 'road-height'], [/^open-space/, 'open-space'],
+  ];
+  let hovered: CutKind | null = null;
+  let picked: CutKind | null = null;
+  function showRule() {
+    const on = hovered ?? picked;
+    mass?.highlight(on);
+    for (const el of document.querySelectorAll<HTMLElement>('[data-rule]')) {
+      el.classList.toggle('on', el.dataset.rule === on);
+      el.setAttribute('aria-pressed', String(el.dataset.rule === picked));
+    }
     three.repaint();
+  }
+  const ruleAt = (e: Event) => ((e.target as Element).closest?.('[data-rule]') as HTMLElement | null)?.dataset.rule as CutKind | undefined;
+  document.addEventListener('pointerover', (e) => {
+    const rule = e.pointerType === 'touch' ? hovered : ruleAt(e) ?? null; // a finger has no hover: it taps
+    if (rule !== hovered) (hovered = rule), showRule();
+  });
+  document.addEventListener('click', (e) => {
+    const rule = ruleAt(e);
+    if (rule) (picked = picked === rule ? null : rule), showRule();
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && ruleAt(e)) e.preventDefault(), (e.target as HTMLElement).click();
+  });
+
+  function cutsHtml(a: Analysis): string {
+    const width = Number(widthInput.value);
+    return a.envelope.cuts.map((c) => {
+      const [title, detail, takes] = {
+        'road-setback': ['Road setback', `${m(c.value)} from the ${m(width)} road`, `−${m2(c.takes)}`],
+        'side-setback': ['Side setbacks', `${m(c.value)} from the other boundaries`, `−${m2(c.takes)}`],
+        'road-height': c.takes
+          ? ['Height against road width', `Slopes back above ${h(c.value)}, ${zone.roadHeight.ratio} m up for each metre from the far side of the road`, `−${m3(c.takes)}`]
+          : ['Height against road width', `Would start at ${h(c.value)}, above this space`, 'none'],
+        'open-space': c.takes
+          ? ['Open space', `${m2(c.value)} of the plot stays open. The rules say how much, not where: the band is one way to place it`, `−${m2(c.takes)}`]
+          : ['Open space', `${m2(c.value)} of the plot stays open. The setbacks already leave that much`, 'none'],
+      }[c.kind];
+      return `<li ${rowOf(c.kind)}><i class="sw ${c.kind}"></i><span class="what">${title}<small>${esc(detail)}</small></span>` +
+        `<span class="takes">${takes}</span><span class="src">${esc(c.source)}</span></li>`;
+    }).join('');
   }
 
   /** The map key lists the design only while one is shown, by the name on its view switch. */
@@ -351,7 +403,8 @@ map.on('load', () => {
       const isHeight = /height/i.test(c.id);
       const vs = c.actual === undefined ? '' :
         `${unit(c.actual, c.unit, isHeight)} ${c.compare === '<=' ? '≤' : '≥'} ${unit(c.limit!, c.unit, isHeight)}`;
-      return `<li class="${c.pass ? 'pass' : 'fail'}"><span class="mark">${c.pass ? 'Pass' : 'Fail'}</span>` +
+      const rule = RULE_OF.find(([re]) => re.test(c.id))?.[1];
+      return `<li class="${c.pass ? 'pass' : 'fail'}" ${rule ? rowOf(rule) : ''}><span class="mark">${c.pass ? 'Pass' : 'Fail'}</span>` +
         `<span>${esc(c.label)}</span><span class="vs">${vs}</span><span class="src">${esc(c.source)}</span></li>`;
     }).join('');
     const notices = d.notices.map((n) => `<p class="hint">${esc(n.text)} <em>${esc(n.source)}</em></p>`).join('');

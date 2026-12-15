@@ -74,6 +74,12 @@
         </section>
 
         <section>
+          <h2>What each rule takes away</h2>
+          <ul id="cuts" class="cuts"></ul>
+          <p class="hint">Point at a rule, or tap it, to see in 3D the part it takes away.</p>
+        </section>
+
+        <section>
           <h2>Show</h2>
           <div id="views" class="views" role="radiogroup" aria-label="What to show in 3D">
             <label><input type="radio" name="view" value="envelope" checked /><span>Allowed space</span></label>
@@ -85,7 +91,8 @@
       </aside>
     </div>
 
-    <div id="legend" class="legend" role="group" aria-label="Map key">
+    <details id="legend" class="legend" open>
+      <summary>Key</summary>
       <ul>
         <li><i class="sw plot"></i>Plot</li>
         <li><i class="sw road"></i>Side facing the road</li>
@@ -93,7 +100,14 @@
         <li id="legend-design" hidden><i class="sw mass"></i><span id="legend-design-name">Design</span></li>
         <li><i class="sw existing"></i><span id="legend-existing">Existing buildings, OpenStreetMap</span></li>
       </ul>
-    </div>
+      <p class="legend-head">Taken away by</p>
+      <ul>
+        <li data-rule="road-setback" role="button" tabindex="0" aria-pressed="false"><i class="sw road-setback"></i>Road setback</li>
+        <li data-rule="side-setback" role="button" tabindex="0" aria-pressed="false"><i class="sw side-setback"></i>Side setbacks</li>
+        <li data-rule="road-height" role="button" tabindex="0" aria-pressed="false"><i class="sw road-height"></i>Height limit, a slope</li>
+        <li data-rule="open-space" role="button" tabindex="0" aria-pressed="false"><i class="sw open-space"></i>Open space</li>
+      </ul>
+    </details>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
