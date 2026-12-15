@@ -66,13 +66,15 @@ export const zone: ZoneRules = {
     },
   ],
   frontSpace: { // D13
-    floorsOver: 3, depth: 12, shareOfPerimeter: 1 / 6, source: `${BMA}, cl.52(6)`,
+    tiers: [{ floorsOver: 2, heightOver: 8, depth: 6 }, { floorsOver: 3, depth: 12 }],
+    shareOfPerimeter: 1 / 6, source: `${BMA}, cl.52(6)`,
     exemptShare: 1 / 8, exemptWithin: 20, exemptSource: `${BMA}, cl.53`,
   },
   parking: [ // D14. The per-home rule covers homes of 60 m² or more; the designs assume smaller ones.
     { when: { gfaOver: 2_000 }, floorAreaPerSpace: 120, source: `${BMA}, cl.84(16)` },
     { when: { heightFrom: 15, gfaOver: 1_000 }, floorAreaPerSpace: 120, source: `${BMA}, cl.84(16)` },
-    // D22. The text starts at 300 m² of office rooms. Testing the whole floor area starts it a little early.
+    // D22. The rate starts at 300 m² of office rooms. A building with no parking yet is all office,
+    // so its whole floor area decides.
     { when: { ...OFFICE, gfaFrom: 300 }, floorAreaPerSpace: 60, excludesParking: true, source: `${BMA}, cl.84(6)` },
   ],
   notices: [
@@ -81,10 +83,14 @@ export const zone: ZoneRules = {
       text: 'Needs an Environmental Impact Assessment before approval (4,000 m² or 80 homes and above).',
       source: 'ONEP, EIA guidance page',
     },
-    { // D23
+    ...strictClass({ // D23. The designs are offices throughout, which meets the "whole building" condition.
+      text: 'Needs an Environmental Impact Assessment before approval (an office building of 23 m or 10,000 m² and above).',
+      source: 'EIA notification, item 27.3, as amended 2025',
+    }, OFFICE),
+    { // D19
       when: OFFICE,
-      text: 'Not researched: whether an office of this size needs an Environmental Impact Assessment.',
-      source: 'No source yet',
+      text: "The plan's 10,000 m² test is on operating area. We count the whole floor area, parking included, as an approximation.",
+      source: `${PLAN}, cl.4 and cl.17(10)`,
     },
   ],
 }

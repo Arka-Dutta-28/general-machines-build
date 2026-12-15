@@ -62,12 +62,13 @@ export interface ZoneRules {
     orStationWithin?: { metres: number; source: string }
   }[]
   /**
-   * A clear space in front: `depth` deep along `shareOfPerimeter` of the building. Not needed
-   * when more than `exemptShare` of the perimeter faces the road within `exemptWithin`.
+   * A clear space in front, along `shareOfPerimeter` of the building. A tier applies when the
+   * building has more than `floorsOver` floors or is taller than `heightOver`; the deepest wins.
+   * Not needed when more than `exemptShare` of the perimeter faces the road within `exemptWithin`.
    */
   frontSpace: {
-    floorsOver: number; depth: number; shareOfPerimeter: number
-    exemptShare: number; exemptWithin: number; source: string; exemptSource: string
+    tiers: { floorsOver: number; heightOver?: number; depth: number }[]
+    shareOfPerimeter: number; exemptShare: number; exemptWithin: number; source: string; exemptSource: string
   }
   /** The rule that asks for the most spaces wins. `excludesParking`: cars' own floor area does not count. */
   parking: { when: When; floorAreaPerSpace: number; excludesParking?: boolean; source: string }[]

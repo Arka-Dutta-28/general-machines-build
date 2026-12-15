@@ -98,12 +98,14 @@ function frontShares(site: LocalSite, ring: Ring, within: number, depth: number)
   return { nearRoad: nearRoad / total, clear: clear / total }
 }
 
-/** The front space rule for a building with this outline on the ground. */
-function frontSpace(site: LocalSite, rules: ZoneRules, ring: Ring) {
+/** The front space rule for a building with this outline on the ground. Null when it is too low to need one. */
+function frontSpace(site: LocalSite, rules: ZoneRules, ring: Ring, floors: number, height: number) {
   const r = rules.frontSpace
-  const { nearRoad, clear } = frontShares(site, ring, r.exemptWithin, r.depth)
+  const depth = Math.max(0, ...r.tiers.filter((t) => floors > t.floorsOver || height > (t.heightOver ?? Infinity)).map((t) => t.depth))
+  if (!depth) return null
+  const { nearRoad, clear } = frontShares(site, ring, r.exemptWithin, depth)
   const exempt = nearRoad > r.exemptShare
-  return { nearRoad, clear, exempt, pass: exempt || clear >= r.shareOfPerimeter }
+  return { depth, nearRoad, clear, exempt, pass: exempt || clear >= r.shareOfPerimeter }
 }
 
 /**
@@ -171,12 +173,11 @@ export function checkDesign(site: LocalSite, rules: ZoneRules, type: BuildingTyp
   const front = rules.frontSpace
   // Parts stack, so count the floors that start at different heights.
   const floors = new Set(volumes.flatMap((v) => Array.from({ length: v.floors }, (_, i) => v.base + i * v.floorHeight))).size
-  if (floors > front.floorsOver) {
-    const { nearRoad, clear, exempt } = frontSpace(site, rules, ground[0].ring)
-    checks.push(exempt
-      ? atLeast('front-space', `Building faces the road, so no ${front.depth} m front space is needed`, 100 * nearRoad, 100 * front.exemptShare, '%', front.exemptSource)
-      : atLeast('front-space', `${front.depth} m clear space in front, as a share of the perimeter`, 100 * clear, 100 * front.shareOfPerimeter, '%', front.source))
-  }
+  const space = frontSpace(site, rules, ground[0].ring, floors, height)
+  if (space)
+    checks.push(space.exempt
+      ? atLeast('front-space', `Building faces the road, so no ${space.depth} m front space is needed`, 100 * space.nearRoad, 100 * front.exemptShare, '%', front.exemptSource)
+      : atLeast('front-space', `${space.depth} m clear space in front, as a share of the perimeter`, 100 * space.clear, 100 * front.shareOfPerimeter, '%', front.source))
   // A tall and large building meets the same clause twice. Show it once.
   return checks.filter((c, i) =>
     checks.findIndex((d) => d.label === c.label && d.limit === c.limit && d.source === c.source) === i)
@@ -297,7 +298,7 @@ function massing(site: LocalSite, rules: ZoneRules, kind: Kind, cls: Facts, angl
         const free = podium ? intersection(r, [podium.ring]) : r
         for (const angle of angles) {
           const rings = pack(free, count, plate[0], plate[1], angle, DESIGN.towerGap)
-          if (rings && (podium || floors <= rules.frontSpace.floorsOver || frontSpace(site, rules, rings[0]).pass)) return rings
+          if (rings && (podium || (frontSpace(site, rules, rings[0], floors, floors * fh)?.pass ?? true))) return rings
         }
         return null
       }

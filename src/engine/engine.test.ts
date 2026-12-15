@@ -213,10 +213,24 @@ test('office open space, walkway, parking and EIA rows (D20 to D23)', () => {
   // One space per 60 m² of floor that is not parking, at 30 m² a space.
   const offices = d.gfa - d.parking.area
   assert.ok(d.parking.spaces >= offices / 60 && d.parking.spaces - 1 < (offices + 30) / 60)
-  assert.ok(d.notices.some((n) => /Not researched/.test(n.text)))
+  assert.ok(d.notices.some((n) => /Environmental Impact/.test(n.text) && /27\.3/.test(n.source)))
+  assert.ok(d.notices.some((n) => /approximation/.test(n.text)))
   const condo = ok(analyse(makeSite(SQUARE, [{ edge: 0, width: 20 }]), 'condo', zone)).designs['tower-on-podium']!
   assert.ok(!condo.checks.some((c) => c.source.endsWith('cl.52(7)')))
   assert.equal(condo.parking.spaces, Math.ceil(condo.gfa / 120))
+})
+
+test('front space: none up to 2 floors, 6 m for 3, 12 m above that (D13)', () => {
+  // A deep plot with the building 40 m back, so the road exemption cannot apply.
+  const site = local(makeSite([[0, 0], [60, 0], [60, 90], [0, 90]], [{ edge: 0, width: 12 }]))
+  const row = (floors: number, floorHeight: number, y = 40) =>
+    checkDesign(site, zone, 'office', [{ name: 'x', ring: [[15, y], [45, y], [45, y + 18], [15, y + 18]], base: 0, floorHeight, floors }])
+      .find((c) => c.id === 'front-space')
+  assert.equal(row(2, 4), undefined) // 8 m exactly
+  assert.match(row(2, 4.5)!.label, /^6 m clear/) // over 8 m
+  assert.match(row(3, 2.6)!.label, /^6 m clear/)
+  assert.match(row(4, 4)!.label, /^12 m clear/)
+  assert.match(row(4, 4, 10)!.label, /no 12 m front space/) // within 20 m of the road
 })
 
 test('a type with no researched rules is refused', () => {
