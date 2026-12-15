@@ -8,18 +8,44 @@
   </head>
   <body>
     <div id="map"></div>
-    <p id="status" class="status" role="status"><span class="spinner" aria-hidden="true"></span><span id="status-text">Loading the map</span></p>
+    <!-- Top of the map: what to do in the current map mode, then the quiet working label. -->
+    <div class="top-centre">
+      <div id="banner" class="banner" role="status" aria-live="polite" hidden>
+        <p id="banner-text"></p>
+        <div class="banner-actions">
+          <button id="banner-remove" type="button">Remove a corner</button>
+          <button id="finish-plot" type="button" class="primary">Finish</button>
+          <button id="banner-done" type="button" class="primary">Done</button>
+          <button id="banner-cancel" type="button">Cancel</button>
+        </div>
+      </div>
+      <p id="status" class="status" role="status"><span class="spinner" aria-hidden="true"></span><span id="status-text">Loading the map</span></p>
+    </div>
+
+    <div id="guide" class="guide" role="dialog" aria-labelledby="guide-title" hidden>
+      <p id="guide-count" class="guide-count"></p>
+      <h2 id="guide-title"></h2>
+      <p id="guide-text"></p>
+      <div class="guide-actions">
+        <button id="guide-skip" type="button" class="link">Skip</button>
+        <button id="guide-back" type="button">Back</button>
+        <button id="guide-next" type="button" class="primary">Next</button>
+      </div>
+    </div>
 
     <div id="panels">
       <aside id="inputs" class="panel" aria-label="Plot, road and building">
         <header>
-          <h1>What can I build here?</h1>
-          <p class="sub">A plot in Bangkok, checked against its zone.</p>
+          <div>
+            <h1>What can I build here?</h1>
+            <p class="sub">A plot in Bangkok, checked against its zone.</p>
+          </div>
+          <button id="guide-open" type="button" class="help" aria-label="How to use this tool" title="How to use this tool">?</button>
         </header>
         <p id="map-notice" class="notice" hidden></p>
 
-        <section>
-          <h2>Plot</h2>
+        <section id="step-plot">
+          <h2><span class="step">1</span>Draw your plot</h2>
           <dl>
             <dt>Area</dt>
             <dd id="plot-area">–</dd>
@@ -28,17 +54,16 @@
           </dl>
           <p id="hint" class="hint"></p>
           <div class="row">
-            <button id="draw-new" type="button">Redraw plot</button>
-            <button id="remove-corner" type="button" aria-pressed="false">Remove corner</button>
-            <button id="finish-plot" type="button" hidden>Finish plot</button>
+            <button id="edit-plot" type="button" aria-pressed="false">Edit corners</button>
+            <button id="draw-new" type="button" aria-pressed="false">Draw a new plot</button>
           </div>
+          <button id="undo" type="button" class="link" disabled>Undo last change</button>
         </section>
 
-        <section>
-          <h2>Road and building</h2>
-          <label class="field" for="road-edge">Side facing the road</label>
+        <section id="step-road">
+          <h2 id="road-title"><span class="step">2</span>Which side faces the road</h2>
           <div class="pair">
-            <select id="road-edge"></select>
+            <select id="road-edge" aria-labelledby="road-title"></select>
             <button id="pick-road" type="button" aria-pressed="false">Pick on map</button>
           </div>
           <p id="road-hint" class="hint"></p>
@@ -46,13 +71,15 @@
             <input id="road-width" type="number" min="1" max="100" step="0.5" value="12" />
           </label>
           <p class="hint">Boundary to boundary. 12 m is a guess for a soi; check the land office record.</p>
-          <label class="field">Building type
-            <select id="building-type">
-              <option value="condo">Condominium</option>
-              <option value="office">Office</option>
-              <option value="hotel">Hotel (not researched)</option>
-            </select>
-          </label>
+        </section>
+
+        <section id="step-type">
+          <h2 id="type-title"><span class="step">3</span>Building type</h2>
+          <select id="building-type" aria-labelledby="type-title">
+            <option value="condo">Condominium</option>
+            <option value="office">Office</option>
+            <option value="hotel">Hotel (not researched)</option>
+          </select>
           <label class="check"><input id="near-station" type="checkbox" />
             <span id="near-station-label">A mass-transit platform is within 500 m (assumed)</span></label>
           <p class="hint">Not checked by the tool. Measure from the platform edge.</p>
