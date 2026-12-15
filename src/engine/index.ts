@@ -2,7 +2,7 @@ import type { Feature, MultiPolygon, Polygon } from 'geojson'
 import type { BuildingType, ZoneRules } from '../rules/types.ts'
 import { area, type Pt, type Ring } from './geometry.ts'
 import { accessCap, envelope, maxFootprint, readSite, type AccessCap, type Facts, type Site } from './envelope.ts'
-import { concept, type Concept, type Kind } from './concepts.ts'
+import { concept, floorArea, type Concept, type Kind } from './concepts.ts'
 
 export type { Site, Facts } from './envelope.ts'
 export type { Check, Concept, Kind, LimitedBy } from './concepts.ts'
@@ -42,18 +42,22 @@ export function analyse(input: Site, type: BuildingType, rules: ZoneRules): Anal
   const footprint = maxFootprint(site, rules, { ...env.facts, gfa: maxFloorArea })
   const perFloorArea = rules.openSpace.filter((r) => r.of === 'total floor area').reduce((m, r) => Math.max(m, r.min), 0)
 
+  const cappedBy = accessCap(site, rules, type, maxFloorArea)
+
   const design = (kind: Kind): Design | null => {
     const c = concept(site, rules, kind, type)
     if (!c) return null
     const { volumes, ...rest } = c
     return {
       ...rest,
+      // Even a design stopped by its height cannot reach the ratio when the road caps the whole plot.
+      limitedBy: rest.limitedBy && { ...rest.limitedBy, byRoad: rest.limitedBy.byRoad || !!cappedBy },
       blocks: volumes.map((v) => ({
         type: 'Feature',
         geometry: { type: 'Polygon', coordinates: polygon(v.ring) },
         properties: {
           name: v.name, base: v.base, top: v.base + v.floors * v.floorHeight,
-          floors: v.floors, floorHeight: v.floorHeight, floorArea: v.floors * area([v.ring]),
+          floors: v.floors, floorHeight: v.floorHeight, floorArea: v.floors * floorArea(v),
         },
       })),
     }
@@ -62,7 +66,7 @@ export function analyse(input: Site, type: BuildingType, rules: ZoneRules): Anal
     plotArea: site.area,
     limits: {
       maxFloorArea, zoneFloorArea: rules.far.max * site.area,
-      cappedBy: accessCap(site, rules, type, maxFloorArea),
+      cappedBy,
       maxFootprint: footprint, minOpenSpace: site.area - footprint,
       minPlanted: rules.planted.shareOfOpenSpace * perFloorArea * maxFloorArea,
     },

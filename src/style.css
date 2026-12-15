@@ -313,6 +313,55 @@ input[type='number'] {
   margin-top: 10px;
 }
 
+h3 {
+  margin: 16px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* A tall tower has 60 floors, so the rows scroll and the header and total stay in view. */
+.floors {
+  max-height: 232px;
+  overflow: auto;
+  border-block: 1px solid var(--line);
+}
+
+.floors table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.floors :is(th, td) {
+  padding: 4px 6px;
+  text-align: right;
+  font-weight: 400;
+}
+
+.floors th:first-child {
+  text-align: left;
+}
+
+.floors thead th,
+.floors tfoot :is(th, td) {
+  position: sticky;
+  background: #fff;
+}
+
+.floors thead th {
+  top: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.floors tfoot :is(th, td) {
+  bottom: 0;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+
 .checks {
   list-style: none;
   margin: 14px 0 0;

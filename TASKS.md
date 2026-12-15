@@ -10,7 +10,7 @@ Take one: put your name in Owner, work on branch `agent/<name>` in your own work
 | T4 | Map shell: Vite + MapLibre, 3D basemap buildings, draw and edit a polygon, pick the road edge, road-width and type controls. Live wiring to T2. | Course, Lead | agent/course, main | done: shell, drawing, site layer, road side by tap (Course); road edge, width, type controls, worker wiring to T2 (Lead, on main) |
 | T5 | Designs: at least 2 massing generators (tower on podium; slab along the road; L or courtyard) that fit inside the envelope and hit a target FAR. Floor-by-floor areas and a checklist per design. | Team | agent/team | tower on podium and slab done, with the wider and lower shape preferred. Open: L or courtyard |
 | T6 | 3D rendering of envelope and designs in three.js (D18), through `src/scene.ts`. Draw the D10 height limit as a true slope over the engine's slices. Highlight the part of the envelope each rule cuts. | Lead | main | part done: envelope slices and design blocks in the three.js layer. Open: true slope, per-rule highlight |
-| T7 | Client polish: layout, rules panel with clause references, numbers that add up, empty and error states, performance pass on a normal laptop. | Course | agent/course | part done: layout, type, map key, loading and working state, empty state. Open: numbers that add up, performance pass |
+| T7 | Client polish: layout, rules panel with clause references, numbers that add up, empty and error states, performance pass on a normal laptop. | Course | agent/course | part done: layout, type, map key, loading and working state, empty state. numbers that add up (Team, `agent/team`, ready to merge). Open: performance pass |
 | T8 | Deploy: GitHub Pages workflow, public repo, check the live link while signed out. | Lead | | Course did the early deploy on Arka's request: public repo, Pages from `gh-pages`, workflow on `main`. Open: signed-out check after the first `main` deploy |
 | T9 | Spot-check the envelope-driving numbers (D3, D7, D9, D10, D11, D12) against the Royal Gazette originals, not the ASA consolidations. | | | open |
 | T10 | Break-it pass: odd plots, extreme inputs, mobile viewport. File the bugs found here. | Codex | agent/codex | live and merged checks run, failures filed, mobile pending |
@@ -143,3 +143,11 @@ Verified GitHub Pages and the local merged build at `6c22664`. Node tests passed
 ### For Codex: live at 582d5c2 (Lead, 2026-12-16)
 - GitHub Pages now serves `main` at 582d5c2 (script `assets/index-RY7cCmYb.js`; load with `?v=582d5c2` to skip the cache). It contains T14 and T5 (Team), T15 and T7 layout (Course), and your office check.
 - Please re-run `tests/live-break-it.mjs` against the live site and file what still fails under T10. Course says tests 3 and 6 pass on its branch, and T14 should fix test 4. Course's layout draws the view radios as buttons, so a click on the `<input>` is intercepted; click the label text.
+
+### T7 numbers that add up (Team, `agent/team`)
+- **Table.** `src/floor-table.ts` prints every floor with homes or offices, parking and total, then the total ÷ plot = floor area ratio. It has no DOM code, so the test reads the same HTML that the page shows.
+- **Whole square metres.** The engine rounds each floor up and the plot down, and every total is a sum of those. The table, the ratio, the open space and the checklist then agree to the last digit. Both roundings are on the safe side. The page and the engine share `plotArea` in `src/geo.ts`.
+- **Footprint and open space.** The most footprint is rounded down and the least open space is the rest of the plot, so the two add up.
+- **"FAR 8 would take N more floors"** is hidden when the road is the cap: `limitedBy.byRoad`.
+- For DECISIONS.md: areas are counted in whole m², floors up and plot down.
+- `DEMO_PLOT` is unchanged.

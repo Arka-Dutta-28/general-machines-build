@@ -45,6 +45,12 @@ export function area(ring: XY[]): number {
   return Math.abs(a) / 2;
 }
 
+/**
+ * Plot area in whole square metres, rounded down. The page and the engine both use it, so the
+ * ratio of two printed numbers is the printed ratio. The 0.01 absorbs the noise of the projection.
+ */
+export const plotArea = (ring: XY[]): number => Math.floor(area(ring) + 0.01);
+
 /** Even-odd point-in-polygon test. Works on lng/lat or local metres alike. */
 export function inside([px, py]: XY, ring: XY[]): boolean {
   let hit = false;
