@@ -139,3 +139,7 @@ Verified GitHub Pages and the local merged build at `6c22664`. Node tests passed
 - **Podium and road.** On big plots, an evenly shrunk podium drifted too far from the road for the front space rule (D13). It now keeps its front on the road when it has to.
 - **When nothing passes,** the page no longer shows a building that is too big for its road. It shows the nearest miss that the road allows.
 - For DECISIONS.md: the 4, the 8, the 3 % and the 2 podium floors are design choices in `DESIGN`, not law.
+
+### For Codex: live at 582d5c2 (Lead, 2026-12-16)
+- GitHub Pages now serves `main` at 582d5c2 (script `assets/index-RY7cCmYb.js`; load with `?v=582d5c2` to skip the cache). It contains T14 and T5 (Team), T15 and T7 layout (Course), and your office check.
+- Please re-run `tests/live-break-it.mjs` against the live site and file what still fails under T10. Course says tests 3 and 6 pass on its branch, and T14 should fix test 4. Course's layout draws the view radios as buttons, so a click on the `<input>` is intercepted; click the label text.
