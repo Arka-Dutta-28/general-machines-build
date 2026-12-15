@@ -182,8 +182,16 @@ export function envelope(site: LocalSite, rules: ZoneRules, type: BuildingType) 
   const room = (f: Facts, z: number) => area(regionAt(site, rules, f, z)) > 1
   const allowed = classes.filter((f) => isAllowed(site, rules, f))
   const facts = allowed.find((f) => room(f, 0)) ?? allowed[0] ?? classes[0]
-  const exists = (z: number) => room(facts, z)
+  const { height, slices } = stack(site, rules, facts)
+  // The most floor area of any class that the road allows and that has room.
+  const usable = allowed.filter((f) => room(f, 0))
+  const maxGfa = Math.max(...(usable.length ? usable : allowed.length ? allowed : classes).map((f) => f.gfa))
+  return { facts, height, slices, maxGfa }
+}
 
+/** The allowed volume of one class of building, as a stack of slices (see `envelope`). */
+export function stack(site: LocalSite, rules: ZoneRules, facts: Facts): { height: number; slices: Slice[] } {
+  const exists = (z: number) => area(regionAt(site, rules, facts, z)) > 1
   let top = 0
   if (exists(0)) {
     const reach = Math.max(...site.roads.flatMap((r) => site.ring.map((p) => length([p, r.seg[0]]) + r.width)))
@@ -204,10 +212,7 @@ export function envelope(site: LocalSite, rules: ZoneRules, type: BuildingType) 
     const at = (k: number) => straight + ((top - straight) * k) / n
     slices.push({ base: at(i), top: at(i + 1), region: regionAt(site, rules, facts, at(i + 1)) })
   }
-  // The most floor area of any class that the road allows and that has room.
-  const usable = allowed.filter((f) => room(f, 0))
-  const maxGfa = Math.max(...(usable.length ? usable : allowed.length ? allowed : classes).map((f) => f.gfa))
-  return { facts, height: top, slices, maxGfa }
+  return { height: top, slices }
 }
 
 export interface AccessCap { minRoadWidth: number; minFrontage: number; orStationWithin?: number; source: string }
