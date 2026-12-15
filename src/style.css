@@ -1,0 +1,181 @@
+:root {
+  --ink: #1d2327;
+  --muted: #5f6b73;
+  --line: #e3e6e8;
+  --accent: #0b7285;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--ink);
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #f4f3f0;
+}
+
+#map {
+  position: fixed;
+  inset: 0;
+}
+
+#panel {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  width: 300px;
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 20px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.12);
+}
+
+h1 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.sub {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 14px;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.hint {
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+button {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* On phones the panel sits on top, so the map controls and the OSM attribution stay visible. */
+@media (max-width: 640px) {
+  #panel {
+    right: 16px;
+    width: auto;
+    max-height: 40%;
+  }
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+select,
+input[type='number'] {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.views {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.errors {
+  margin: 10px 0 0;
+  color: #b42318;
+  font-size: 13px;
+}
+
+.summary {
+  margin-top: 12px;
+}
+
+.checks {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.checks li {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.checks .mark {
+  display: inline-block;
+  width: 3.2em;
+  font-weight: 600;
+}
+
+.checks .pass .mark { color: #1a7f37; }
+.checks .fail .mark { color: #b42318; }
+
+.checks .src {
+  display: block;
+  margin-left: 3.2em;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.verdict {
+  margin: 12px 0 0;
+  font-weight: 600;
+}
+
+.verdict.fail { color: #b42318; }
+.verdict.pass { color: #1a7f37; }

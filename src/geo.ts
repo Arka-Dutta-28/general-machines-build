@@ -1,0 +1,45 @@
+export type LngLat = [number, number];
+export type XY = [number, number];
+
+const A = 6378137; // WGS84 semi-major axis, metres
+const F = 1 / 298.257223563;
+const E2 = F * (2 - F);
+const RAD = Math.PI / 180;
+
+/**
+ * Local tangent plane on the WGS84 ellipsoid: x metres east, y metres north of `origin`.
+ * Within 1 km of the origin, distances are off by less than 0.01%. Web Mercator metres are not used
+ * for measuring, because at Bangkok they overstate areas by about 0.4%.
+ */
+export function localFrame([lng0, lat0]: LngLat) {
+  const sin = Math.sin(lat0 * RAD);
+  const w = 1 - E2 * sin * sin;
+  const mPerLng = (A / Math.sqrt(w)) * Math.cos(lat0 * RAD) * RAD;
+  const mPerLat = ((A * (1 - E2)) / w ** 1.5) * RAD;
+  return {
+    toLocal: ([lng, lat]: LngLat): XY => [(lng - lng0) * mPerLng, (lat - lat0) * mPerLat],
+    toLngLat: ([x, y]: XY): LngLat => [lng0 + x / mPerLng, lat0 + y / mPerLat],
+  };
+}
+
+/** Area of a ring (open or closed) in the ring's units squared. */
+export function area(ring: XY[]): number {
+  let a = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[(i + 1) % ring.length];
+    a += x1 * y2 - x2 * y1;
+  }
+  return Math.abs(a) / 2;
+}
+
+/** Even-odd point-in-polygon test. Works on lng/lat or local metres alike. */
+export function inside([px, py]: XY, ring: XY[]): boolean {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}

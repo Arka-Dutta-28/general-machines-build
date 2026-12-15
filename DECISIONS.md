@@ -56,6 +56,16 @@ The ASA copies are not the Royal Gazette itself. ASA is the professional body fo
 - The frontage strip must be ≥ 12 m wide all the way to the building and kept clear for fire engines.
 - Consequence for the tool: if the road's right-of-way is < 10 m, or the frontage is < 12 m, the design must stay below 23 m and below 10,000 m². This is a hard cap, and the tool will show the reason for it.
 - An AI search summary claimed the ASA copy gives 10 m for buildings over 30,000 m². The primary text says 18 m. We use the primary text.
+- **Checked on Arka's question: what is the 18 m?** It is the road's right-of-way. Clause 2, second paragraph, reads "ด้านหนึ่งด้านใดของที่ดินนั้นยาวไม่น้อยกว่า 12.00 เมตร ติดถนนสาธารณะที่มีเขตทางกว้างไม่น้อยกว่า 18.00 เมตร": one plot side at least 12 m long, facing a public road whose right-of-way (เขตทาง) is at least 18 m. So the frontage stays 12 m in both cases, and only the road's right-of-way changes, from 10 m to 18 m.
+- Engine rule: let F be the length of the road edge the user picked, W the right-of-way and A the total floor area. High-rise or extra-large is allowed only if F ≥ 12 and W ≥ 10 (A ≤ 30,000), or F ≥ 12 and W ≥ 18 (A > 30,000). With 10 ≤ W < 18, total floor area is also capped at 30,000 m².
+- Not modelled: the condition that the road connects through to another road of the same width. The user has to confirm it, and the checklist shows it as "assumed".
+
+## D7a. The 2013 plan adds no road or size condition for condos in Y.10. Checked on Arka's question.
+- We searched the whole plan text (S1) for อาคารอยู่อาศัยรวม (residential building), อาคารชุด (condominium), อาคารขนาดใหญ่ (large building) and อาคารสูง (high-rise). There are 21 hits, and none falls inside cl.15–17, the clauses for Y.8, Y.9 and Y.10.
+- Other zones do restrict condos. Y.7, cl.14(11), bars condos over 10,000 m² unless they front a road of 30 m or more, or stand within 500 m of a mass-transit station. P.1 to P.3 bar condos over 5,000 m² on similar terms. The rule stops at Y.7, so the brown zones were deliberately left free of it.
+- Cl.36 (frontage of 12–30 m, connection, distance from the road) applies only to the exceptions in each zone's list. In Y.10 no exception concerns condos, so cl.36 does not apply to them.
+- What the plan does add, via cl.36 last paragraph and cl.44–45: where a planned road (ก or ข line) widens an existing road, the widening line counts as the road boundary. That is already covered in D8.
+- Result: in Y.10 the envelope depends only on the building rules (D7, D9–D13) and FAR/OSR (D3).
 
 ## D8. Road width means right-of-way (เขตทาง). The user enters it. Lead.
 - S1 and S3 measure roads by right-of-way. S2 and S4 say "road width". We read both as right-of-way, kerb line to kerb line of the public land, not the paved carriageway.
@@ -70,6 +80,15 @@ Applies to buildings over 2 storeys or over 8 m, and to large buildings:
 | 10 m ≤ W ≤ 20 m | W/10 from the road edge |
 | W > 20 m | 2 m from the road edge |
 - The BMA ordinance governs inside Bangkok (its cl.3 replaces earlier Bangkok rules). The values match MR 55, so the choice makes no difference to the result.
+- **Checked on Arka's question: which line do we offset from?** The text names the line in each case:
+  - W < 10 m: "ห่างจากกึ่งกลางถนนสาธารณะอย่างน้อย 6 เมตร", 6 m from the **road centreline**.
+  - 10 m ≤ W ≤ 20 m: "ห่างจากเขตถนนสาธารณะอย่างน้อย 1 ใน 10 ของความกว้าง", W/10 from the **road boundary**.
+  - W > 20 m: "ห่างจากเขตถนนสาธารณะอย่างน้อย 2 เมตร", 2 m from the **road boundary**.
+  - Exactly 10 m and exactly 20 m both fall in the middle case: "ตั้งแต่ 10 เมตรขึ้นไป แต่ไม่เกิน 20 เมตร", from 10 m up to and including 20 m.
+- Engine rule, offsetting from the plot's road edge, which we treat as the road boundary: s = max(0, 6 − W/2) if W < 10; s = W/10 if 10 ≤ W ≤ 20; s = 2 if W > 20. A 3 m floor from the centreline applies to every building when W < 6 m (cl.50 para 1), and the 6 m rule already covers it.
+- Assumption: the centreline is W/2 from the plot's road edge, so the road is symmetric about its boundary lines. It holds when the user's W is the full right-of-way and the plot edge is the boundary. If a widening line applies (D8), the user should enter the widened W.
+- The rule binds a condo once it exceeds 2 storeys or 8 m, or is a large building. Cl.50 para 2 exempts only residential buildings of at most 3 storeys or 10 m with at most 1,000 m². None of our designs is that small, and the checklist says so.
+- Interaction with D11: for a high-rise, MR 33 cl.4 needs 6 m from the public road. The engine applies max(cl.50 setback, 6 m) on the road edge.
 
 ## D10. Height limited by road width (BMA Ord. cl.49 para 1; MR 55 cl.44)
 - Building height at any point ≤ 2 × the horizontal distance from that point to the far side of the nearest public road. With right-of-way W and a point d metres inside the plot's road edge, the height there is ≤ 2 × (W + d).
@@ -82,9 +101,25 @@ Applies to buildings over 2 storeys or over 8 m, and to large buildings:
 |---|---|---|
 | High-rise or extra-large: outermost part, above and below ground | ≥ 6 m from neighbours' land and from the public road | MR 33 cl.4 |
 | High-rise or extra-large: fire-access road round the building | carriageway ≥ 6 m, unroofed | MR 33 cl.3 (it may lie inside the 6 m setback) |
-| Openings or balconies, floors above 9 m | ≥ 3 m from the boundary (≥ 2 m up to 9 m) | BMA Ord. cl.54 |
-| Building over 15 m: clear space all round | ≥ 2 m | BMA Ord. cl.55 |
-- The tool applies the largest that holds for the design's class: 6 m for high-rise, otherwise 3 m.
+| Openings, doors, vents or balcony edges facing private land, storey 2 and below or up to 9 m | ≥ 2 m from the boundary | BMA Ord. cl.54 |
+| The same, storey 3 and above or above 9 m | ≥ 3 m from the boundary | BMA Ord. cl.54 |
+| Walls or balconies with openings, building up to 9 m | ≥ 2 m | MR 55 cl.50(1) |
+| The same, building above 9 m and below 23 m | ≥ 3 m | MR 55 cl.50(2) |
+| A wall closer than that | must be solid, ≥ 0.5 m from the boundary; on the boundary only with the neighbour's written consent and building ≤ 15 m | MR 55 cl.50 para 2 |
+| Clear space all round, building up to 15 m | ≥ 1 m | BMA Ord. cl.55 para 1 |
+| Clear space all round, building above 15 m | ≥ 2 m | BMA Ord. cl.55 para 2 |
+
+**Checked on Arka's question: are the window setbacks for buildings under 23 m in the table?** They are now. The earlier version listed only the 3 m and 2 m figures. The two sources differ on what triggers the 3 m: BMA cl.54 tests the *storey or height of the opening* ("ชั้น 3 ขึ้นไปหรือสูงเกิน 9 เมตร"), while MR 55 cl.50 tests the *height of the building*. The numbers agree.
+
+**Correction, caught by Codex in review.** The first version of this rule stepped the setback: 2 m for the parts up to 9 m, 3 m above. That followed BMA cl.54, which tests the storey of each opening. MR 55 cl.50(2) reads "อาคารที่มีความสูงเกิน 9 เมตร แต่ไม่ถึง 23 เมตร ผนังหรือระเบียงต้องอยู่ห่างเขตที่ดินไม่น้อยกว่า 3 เมตร": for a *building* over 9 m and under 23 m, every wall with openings and every balcony stands at least 3 m from the boundary. That includes the ground floor. Nothing in the clause limits it to the upper parts. Both rules apply, so the stricter one binds, and the step goes away.
+
+Engine rule for non-road edges, set by the design's total height H:
+- H ≥ 23 m (high-rise) or total floor area ≥ 10,000 m² (extra-large): 6 m at every height (MR 33 cl.4).
+- 9 m < H < 23 m: 3 m at every height (MR 55 cl.50(2), stricter than BMA cl.54).
+- H ≤ 9 m: 2 m (MR 55 cl.50(1) and BMA cl.54 agree).
+- So the setback is a function of the design's height class, not of the height of each slice. The engine must choose the class first, then cut the envelope. Where a class change moves the setback (9 m, 23 m), the checklist names the threshold.
+- Our designs assume windows or balconies on every side, the normal case for condos. The solid-wall option (0.5 m, or on the boundary with consent) is not offered. The checklist names it as a way to gain floor area that an architect could pursue.
+- The 1 m and 2 m clear-space rules (cl.55) are always smaller than the window setbacks above, so they never bind for our designs. They still appear on the checklist.
 
 ## D12. Open space: check all four rules, strictest binds. Arka.
 | Rule | Requirement | Base |
@@ -97,9 +132,9 @@ Applies to buildings over 2 storeys or over 8 m, and to large buildings:
 - Every rule appears as its own row on the checklist.
 
 ## D13. 12 m front open space: check the cl.53 exemption. Arka.
-- BMA Ord. cl.52(6): a building over 3 storeys needs a clear front space ≥ 12 m. That space must run continuously for at least 1/6 of the building's perimeter and connect to a 6 m internal road.
+- BMA Ord. cl.52(6): a building over 2 storeys or over 8 m needs a clear front space ≥ 6 m; over 3 storeys, ≥ 12 m. Residential buildings of up to 3 storeys that are not on a public road are exempt. *(The 6 m tier was missing until Codex's check, 2026-12-16.)* That space must run continuously for at least 1/6 of the building's perimeter and connect to a 6 m internal road.
 - Cl.53 exempts a building on a public road if its road-facing side is longer than 1/8 of the building's perimeter and lies within 20 m of the road.
-- The tool runs the cl.53 test on each design. If the design passes, it needs no 12 m space. If it fails, the 12 m space is required. The checklist shows which case applied.
+- The tool runs the cl.53 test on each design. If the design passes, it needs no front space. If it fails, the 6 m or 12 m space is required, by storeys. Engine: the 6 m tier is not in `zone.ts` yet (T12). The checklist shows which case applied.
 
 ## D14. Parking (BMA Ord. cl.83–85, S4). Checklist and floor area only.
 - Condo with units ≥ 60 m²: 1 space per unit (cl.84(3)). Large building: 1 space per 120 m² of floor area (cl.84(16)). Use whichever gives more (cl.84(16), cl.85).
@@ -118,7 +153,65 @@ Applies to buildings over 2 storeys or over 8 m, and to large buildings:
 - The BMA city-planning GIS (cityplangis.bangkok.go.th) reset the connection when we tried to reach it from India. The BMA web portal served HTML in place of a PDF. Our reviewers, in Bangalore, may meet the same block.
 - Plan: digitise one Y.10 area by hand from the official plan map, ship it as a static GeoJSON file, and label it "traced from the 2013 plan map". If the user draws a plot outside it, the tool warns.
 
-## Errors in AI summaries, caught by reading the primary text
+## D18. Renderer: three.js for the envelope and the designs, MapLibre for the map and the neighbouring buildings. Arka.
+- Why: the height limit is a sloped plane (D10), and each rule has to be highlighted on its own. MapLibre's extruded layers draw only flat tops, and their opacity is set per layer, not per object.
+- This replaces the "fill-extrusion layers" line in PLAN.md and T6. Course's three.js layer shares MapLibre's depth buffer, so real buildings still hide the envelope where they stand in front of it.
+
+## D19. Office in Y.10: allowed, with a size condition (S1 cl.17(10), cl.36(2), cl.37)
+- An office is allowed in Y.10. An office with an **operating area** (พื้นที่ประกอบการ) **over 10,000 m²** is allowed only if either:
+  - (a) the plot fronts a public road with a right-of-way of at least 12 m, on the terms of cl.36(2): one plot side at least 12 m wide on that road, used as the access; the road runs continuously to another public road, at least 12 m at one end and at least 8 m at the other; and the plot lies within 200 m of that road's edge; or
+  - (b) the plot lies within 500 m of a mass-transit station, measured from the platform edge (cl.37).
+- The plan's "commercial use" caps (cl.17(9)) do not apply to offices, because cl.4 excludes offices from "การประกอบพาณิชยกรรม".
+- FAR 8, OSR 4% and the 50% planted share (D3) apply to the zone, not to the use, so they are unchanged.
+- Open questions, settled by Arka on 2026-12-16 (each was a proposed reading):
+  - **What counts as operating area?** Cl.4 defines it as the area used for the business, including areas in continuous use for it, inside or outside the building. **Arka:** the office building's whole floor area, parking included. The page labels this count **an approximation of operating area** (Codex's check). This is the conservative reading: if it is wrong, it trips the 10,000 m² condition too early, never too late.
+  - **Must the road appear in the plan's road list?** Cl.36 opens "where located on a public road as listed with the land-use map". **Arka:** any public road that meets the widths qualifies, and the checklist adds a row saying "check the road is in the plan's road list". The list is in an annex we have not read.
+  - **Where do station locations come from?** No station data exists in the tool yet. **Arka:** a user tick box for version 1, labelled "assumed". Later, BTS and MRT platform outlines from OSM (railway=platform), shipped as a static file (T1).
+
+## D20. Office open space (non-residential rules)
+| Rule | Requirement | Source |
+|---|---|---|
+| Plan, Y.10 | ≥ 4 % of total floor area, half of it permeable | S1 cl.17(2) (unchanged) |
+| BMA Ordinance | ≥ 10 % of the plot | S4 cl.52(2) |
+| MR 33 (high-rise or extra-large, non-residential) | ≥ 10 % of the plot | S3 cl.6(2) |
+| MR 55 | ≥ 10 % of the largest floor | S2 cl.33(2) |
+- Every row binds, as in D12. At FAR 8 the plan's 4% of floor area equals 32% of the plot, so for a large office the plan's rule binds, as it does for condos. For a small office the 10% rules may bind.
+- Why an office falls under these rules: MR 55 cl.1 and BMA cl.4(106) define a commercial building (อาคารพาณิชย์) as one used for commerce *or business services*, and MR 55 cl.33(2) also covers "other buildings not used as homes". So the 10% rules apply under either reading.
+
+## D21. Office setbacks and front space: the same numbers as condos, with two differences
+- **Is an office a commercial building? Re-read after Codex's check.** The BMA ordinance defines *office* (สำนักงาน, cl.4(91), "a building used as a place of work") and *commercial building* (อาคารพาณิชย์, cl.4(106), "used for commerce or business services") separately. The definitions overlap, and the ordinance's own parking clause settles which way. Cl.83(18) gives the commercial rate "except where already specified in this clause", and cl.83(6) is the office rate. An exception for offices is needed only if offices are commercial buildings. So: an office is a commercial building, and where the ordinance gives offices a rule of their own, that rule wins. MR 55 cl.1 uses the same wording.
+- What depends on the classification, rule by rule:
+  - Road setback (cl.50 para 2): it applies anyway to any building over 2 storeys or 8 m, or any large building. Every office design meets that. The classification would matter only for a 1–2 storey office, which the tool does not generate. The earlier line "any height" was right but beside the point, so it is withdrawn.
+  - Open space 10 % (BMA cl.52(2), MR 55 cl.33(2)): both clauses end "and other buildings not used as homes", so an office is covered either way.
+  - Rear walkway (cl.52(7)): this rule depends on the classification. It applies (see below).
+  - Parking (cl.84(6)): offices have their own rate (D22).
+- **Rear walkway:** BMA cl.52(7) requires commercial buildings to keep an uncovered walkway behind the building, at least 2 m wide and connected through. An office is a commercial building (above), so the walkway applies. It is a 2 m strip along the rear boundary, which in practice falls inside the 3 m or 6 m side setback (D11), so it binds only on paper. It goes on the checklist.
+- Unchanged: the window and boundary setbacks (D11), the high-rise and extra-large rules (D6, D7), the height plane (D10), and the 6 m / 12 m front space or the cl.53 exemption (D13).
+
+## D22. Office parking (BMA cl.83(6), cl.84(6), cl.84(16), cl.85)
+- **Trigger:** cl.83(6) requires office parking only when the office rooms total at least 300 m². Below that, the office rate does not apply. The large-building rate still applies if the building is large (D6). Above it: **1 space per 60 m²** (cl.84(6)). The area counts the office rooms and leaves out toilets, lifts, vaults and unoccupied document stores (cl.83, last paragraph).
+- A large building needs 1 per 120 m² (cl.84(16)). The engine computes every count that applies and takes the largest (cl.84(16), cl.85). Above 300 m² of office, 1 per 60 m² always wins.
+- **Arka:** apply 1 per 60 m² to the gross office floor area, excluding parking, at 30 m² per space (D14). We do not subtract toilets or lifts, so the count runs a little high. That is conservative.
+
+## D23. Office EIA: an information row
+- An office needs an Environmental Impact Assessment when the building is **high-rise (≥ 23 m) or extra-large (≥ 10,000 m²)** *and* the office use fills **the whole building, or at least 10,000 m²** of it.
+- Source: Ministry of Natural Resources and Environment notification on projects requiring EIA, item 27 (high-rise or extra-large buildings), sub-item 27.3 (office). The wording "the whole building, or at least 10,000 m² combined" was added by amendment No. 2, B.E. 2568 (2025), Royal Gazette vol. 142, special part 260 ง, 31 July 2025, in force 1 Aug 2025. The same amendment added 27.4 (mixed use combining 27.2 and 27.3).
+- Copy read: ASA's summary of the amendment (https://asa.or.th/laws/news20250801/). ASA's PDF of the Gazette text (https://download.asa.or.th/03media/04law/eqa/ma68(02)-10.pdf) has no usable text layer, so we have not read the Gazette wording ourselves. Add it to T9.
+- Codex's check named it "the 2025 amendment, item 27.3: ≥ 23 m or ≥ 10,000 m²". Office has been item 27.3 since before 2025. The amendment changed item 27's opening words, and the use condition (whole building, or ≥ 10,000 m² of office) is part of the test.
+- Like D15, this does not change the envelope. Almost every office tower the tool designs will trigger it, so the checklist flags it.
+
+## Errors caught
+
+### By Codex, checking D19–D23 against the Thai text (relayed by Arka, 2026-12-16)
+- D21 treated "office" and "commercial building" as one term. The BMA ordinance defines them separately (cl.4(91), cl.4(106)). Re-read: cl.83(18) shows an office is a commercial building with its own parking rate, so the rules stand. The reasoning is now in D21.
+- D13 had only the 12 m front space. BMA cl.52(6) also has a 6 m tier for buildings over 2 storeys or 8 m, up to 3 storeys.
+- D23 said the office EIA was not researched. The EIA notification's item 27.3 covers offices (D23). Codex's thresholds left out the use condition; recorded in D23.
+- D19 did not say that counting the whole floor area as "operating area" is an approximation. The page now says so.
+- D22 left out the 300 m² trigger in cl.83(6), and did not say that the largest applicable parking count wins.
+- Earlier: D11 stepped the window setback at 9 m; MR 55 cl.50(2) applies 3 m to the whole building (D11).
+- Note: the commit Arka cited (agent/codex 09aed07) holds Codex's condominium research, not these office checks. Each point above was re-read in the source by the lead before it was accepted.
+
+### In AI search summaries, caught by reading the primary text
 - MR 33 cl.2: a search summary said 10 m of right-of-way for buildings > 30,000 m². The primary text says 18 m (D7).
 - MR 55: a search summary called the clause numbers 44 and 45 "inconsistent". Cl.44 is the general rule and cl.45 is the two-road case (D10).
 - The first summary attributed "FAR 7–8 for Y.9 and Y.10" to a property commentator. The plan text gives exactly 7 (Y.9, cl.16) and 8 (Y.10, cl.17).

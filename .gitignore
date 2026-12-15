@@ -3,3 +3,5 @@ dist/
 .env*
 .DS_Store
 transcripts-raw/
+.playwright-mcp/
+.playwright-mcp/
