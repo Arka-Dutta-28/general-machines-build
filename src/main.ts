@@ -269,6 +269,7 @@ map.on('load', () => {
       const local = ring.map(localFrame(ring[0]).toLocal);
       $('plot-area').textContent = m2(plotArea(local));
       $('plot-corners').textContent = String(ring.length);
+      $('demo-note').hidden = !(ring.length === DEMO_PLOT.length && ring.every(([x, y], i) => Math.hypot(x - DEMO_PLOT[i][0], y - DEMO_PLOT[i][1]) < 1e-7));
       syncEdges(ring);
       const request: Request = {
         id: ++seq,
@@ -286,6 +287,7 @@ map.on('load', () => {
       last = undefined;
       $('plot-area').textContent = '–';
       $('plot-corners').textContent = '–';
+      $('demo-note').hidden = true;
       edgeSelect.innerHTML = '';
       (map.getSource('road-edge') as import('maplibre-gl').GeoJSONSource).setData({ type: 'FeatureCollection', features: [] });
       render();
@@ -302,6 +304,8 @@ map.on('load', () => {
       out('env-class', plotRing() ? '' : 'Draw a plot on the map to see what the rules allow.');
       out('gfa-cap', '');
       $('cuts').innerHTML = '';
+      $('rules-section').hidden = true;
+      $('legend-class-cap').hidden = true;
       errors.hidden = !last;
       errors.textContent = last && 'errors' in last.result ? last.result.errors.join(' ') : '';
       $('design').innerHTML = '';
@@ -322,14 +326,19 @@ map.on('load', () => {
       `${m(cap.minFrontage)} of frontage on a road at least ${m(cap.minRoadWidth)} wide` +
       `${cap.orStationWithin ? `, or a station within ${m(cap.orStationWithin)}` : ''} (${cap.source}).`);
     const f = a.envelope.assumes;
+    // Only name a stricter class when one is left: "of any height" with the zone's full floor area is already the strictest.
+    const more = [Number.isFinite(f.height) && 'taller', f.gfa < a.limits.zoneFloorArea - 1e-6 && 'larger'].filter(Boolean).join(' or ');
     out('env-class',
-      `Setbacks assume a building ${Number.isFinite(f.height) ? `up to ${h(f.height)} tall` : 'of any height'} with up to ${m2(f.gfa)} of floor area. ` +
-      'A taller or larger building falls into a stricter class (high-rise from 23 m, extra-large from 10,000 m²).');
+      `Setbacks assume a building ${Number.isFinite(f.height) ? `up to ${h(f.height)} tall` : 'of any height'} with up to ${m2(f.gfa)} of floor area.` +
+      (more ? ` A ${more} building falls into a stricter class (high-rise from 23 m, extra-large from 10,000 m²).` : ''));
 
     three.setOrigin(last.ring[0]);
     mass = buildMassing(a, view(), localFrame(last.ring[0]).toLocal);
     three.scene.add(mass.group);
     $('cuts').innerHTML = cutsHtml(a);
+    $('rules-section').hidden = view() !== 'envelope'; // a design shows its own checklist, whose rule rows light the same parts
+    $('legend-class-cap').hidden = !a.envelope.cuts.some((c) => c.kind === 'class-cap');
+    if (picked && !a.envelope.cuts.some((c) => c.kind === picked)) picked = null; // the road no longer refuses a high-rise
     $('design').innerHTML = view() === 'envelope' ? '' : designHtml(a.designs[view() as Kind], a);
     showRule();
   }
@@ -373,6 +382,10 @@ map.on('load', () => {
         'road-height': c.takes
           ? ['Height against road width', `Slopes back above ${h(c.value)}, ${zone.roadHeight.ratio} m up for each metre from the far side of the road`, `−${m3(c.takes)}`]
           : ['Height against road width', `Would start at ${h(c.value)}, above this space`, 'none'],
+        'class-cap': ['High-rise not allowed on this road', !c.access ? '' : (c.access.width < c.access.minRoadWidth
+          ? `A high-rise needs a road at least ${m(c.access.minRoadWidth)} wide; this one is ${m(c.access.width)}.`
+          : `A high-rise needs ${m(c.access.minFrontage)} of frontage on the road; this plot has ${m(c.access.frontage)}.`) +
+          ` The space stops at ${h(c.value)}`, `−${m3(c.takes)}`],
         'open-space': c.takes
           ? ['Open space', `${m2(c.value)} of the plot stays open. The rules say how much, not where: the band is one way to place it`, `−${m2(c.takes)}`]
           : ['Open space', `${m2(c.value)} of the plot stays open. The setbacks already leave that much`, 'none'],
@@ -437,7 +450,7 @@ map.on('load', () => {
   stationBox.addEventListener('change', update);
   $('views').addEventListener('change', render);
 
-  const EDIT_HINT = 'Drag a corner to move it, or the inside to move the plot. Tap a dot between corners to add a corner.';
+  const EDIT_HINT = 'Drag a corner, or the inside to move the plot. Tap a dot between corners to add one.';
   const hint = (text: string) => ($('hint').textContent = text);
 
   // Picking the road side and removing a corner both work the same way with a mouse or a finger:
