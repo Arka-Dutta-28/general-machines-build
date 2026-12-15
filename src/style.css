@@ -15,6 +15,7 @@
   --road-setback: #f08c00;
   --side-setback: #7048e8;
   --road-height: #d6336c;
+  --class-cap: #495057;
   --open-space: #2f9e44;
   --left: clamp(290px, 23vw, 330px);
   --right: clamp(320px, 25vw, 360px);
@@ -52,6 +53,7 @@ body {
   background: #fff;
   border-radius: 10px;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 16px rgb(0 0 0 / 0.08);
+  scrollbar-width: thin;
 }
 
 #inputs {
@@ -233,8 +235,22 @@ input[type='number'] {
   margin-top: 0;
 }
 
-.field + button {
-  margin-top: 8px;
+/* The side picker: the list and its map button on one row. */
+.pair {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.pair select {
+  flex: 1;
+  min-width: 0;
+}
+
+.pair button {
+  width: auto;
+  flex: none;
+  padding-inline: 12px;
 }
 
 .check {
@@ -378,7 +394,7 @@ h3 {
   display: grid;
   grid-template-columns: 2.6em 1fr auto;
   column-gap: 8px;
-  padding: 7px 0;
+  padding: 7px 6px;
   border-top: 1px solid var(--line);
 }
 
@@ -470,11 +486,6 @@ h3 {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
-.checks li[data-rule] {
-  padding-left: 6px;
-  padding-right: 6px;
-}
-
 /* Map key, over the map next to the inputs card, clear of the attribution row. */
 .legend {
   position: fixed;
@@ -534,6 +545,7 @@ h3 {
 .sw.road-setback { border: 1px solid var(--road-setback); background: rgb(240 140 0 / 0.4); }
 .sw.side-setback { border: 1px solid var(--side-setback); background: rgb(112 72 232 / 0.4); }
 .sw.road-height { border: 1px solid var(--road-height); background: rgb(214 51 108 / 0.4); }
+.sw.class-cap { border: 1px solid var(--class-cap); background: rgb(73 80 87 / 0.4); }
 .sw.open-space { border: 1px solid var(--open-space); background: rgb(47 158 68 / 0.4); }
 
 .legend-head {
@@ -592,6 +604,21 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
   .status { transition: none; }
+}
+
+/* Laptop screens (1366 x 768 leaves about 657 px for the page): tighter spacing keeps the inputs in view. */
+@media (max-height: 820px) {
+  section + section,
+  header + section,
+  .notice + section {
+    margin-top: 12px;
+    padding-top: 12px;
+  }
+
+  .hint { margin: 6px 0; }
+  .field { margin-top: 10px; }
+  .row { margin-top: 8px; }
+  .check { margin-top: 10px; }
 }
 
 /* Below 1100 px the map between two cards gets too narrow: one card on the left holds both panels. */
