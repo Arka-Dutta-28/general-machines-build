@@ -4,7 +4,7 @@ Take one: put your name in Owner, work on branch `agent/<name>` in your own work
 
 | # | Task | Owner | Branch | Status |
 |---|---|---|---|---|
-| T1 | Trace one Y.10 area from the official 2013 plan map into `public/data/zone-y10.geojson`. Pick a demo plot in it. Check that it lies outside airport height zones and BMA no-build areas (D16, D17). Prefetch OSM buildings and roads for the area if the basemap lacks them. | | | open |
+| T1 | Trace one Y.10 area from the official 2013 plan map into `public/data/zone-y10.geojson`. Pick a demo plot in it. Check that it lies outside airport height zones and BMA no-build areas (D16, D17). Prefetch OSM buildings and roads for the area if the basemap lacks them. | | | part done: ย.10-4 traced by Codex (`public/zone-y10-4.geojson`), drawn and warned on by Lead (D32); demo plot inside it (D17). Open: airport height zones and BMA no-build areas |
 | T2 | Rules engine `src/rules/`: pure functions from DECISIONS.md D3–D15. Input: plot (lng/lat ring), road edge index, right-of-way, type. Output: limits, envelope slices, checks. No DOM. | Team | agent/team | ready to merge |
 | T3 | Tests for T2, written from DECISIONS.md, not from the code. Hand-worked cases: rectangle on a 8 m road (capped below high-rise), on a 12 m road, on a 20 m road; a concave L plot; a plot under 12 m frontage; FAR and open-space totals that add up. | Codex | agent/codex | tests written |
 | T4 | Map shell: Vite + MapLibre, 3D basemap buildings, draw and edit a polygon, pick the road edge, road-width and type controls. Live wiring to T2. | Course, Lead | agent/course, main | done: shell, drawing, site layer, road side by tap (Course); road edge, width, type controls, worker wiring to T2 (Lead, on main) |

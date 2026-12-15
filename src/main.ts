@@ -10,7 +10,7 @@ import {
   type GeoJSONStoreFeatures,
 } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
-import { plotArea, localFrame, type LngLat, type XY } from './geo';
+import { plotArea, localFrame, zoneShare, type LngLat, type XY } from './geo';
 import { createScene, dispose } from './scene';
 import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, sideNearestRoad, useSnapshot } from './site';
 import { buildMassing } from './envelope';
@@ -172,6 +172,17 @@ map.on('load', () => {
     return f?.geometry.type === 'Polygon' ? (f.geometry.coordinates[0].slice(0, -1) as LngLat[]) : null;
   };
 
+  // Zone ย.10-4 as Codex traced it from the 2013 plan (research/zone-y10-4.md), drawn faintly.
+  // A plot that is not wholly inside it gets a warning; the rules shown stay the Y.10 ones.
+  const ZONE_URL = new URL('zone-y10-4.geojson', document.baseURI).href;
+  let zoneRings: LngLat[][] | undefined;
+  map.addSource('zone', { type: 'geojson', data: ZONE_URL });
+  map.addLayer({
+    id: 'zone', type: 'line', source: 'zone',
+    paint: { 'line-color': '#8c5a2b', 'line-width': 2, 'line-opacity': 0.5, 'line-dasharray': [3, 2] },
+  });
+  fetch(ZONE_URL).then((r) => r.json()).then((f) => { zoneRings = f.geometry.coordinates; update(); }).catch(() => {});
+
   // The side marked as facing the road, drawn on the map.
   map.addSource('road-edge', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({
@@ -270,6 +281,12 @@ map.on('load', () => {
       $('plot-area').textContent = m2(plotArea(local));
       $('plot-corners').textContent = String(ring.length);
       $('demo-note').hidden = !(ring.length === DEMO_PLOT.length && ring.every(([x, y], i) => Math.hypot(x - DEMO_PLOT[i][0], y - DEMO_PLOT[i][1]) < 1e-7));
+      const share = zoneRings && zoneShare(ring, zoneRings);
+      const warn = $('zone-warn');
+      warn.hidden = !share || share === 'inside';
+      warn.textContent = share === 'partly'
+        ? 'This plot is only partly inside zone ย.10-4; the rules shown are for ย.10.'
+        : 'This plot is outside zone ย.10-4; the rules shown are for ย.10.';
       syncEdges(ring);
       const request: Request = {
         id: ++seq,
@@ -288,6 +305,7 @@ map.on('load', () => {
       $('plot-area').textContent = '–';
       $('plot-corners').textContent = '–';
       $('demo-note').hidden = true;
+      $('zone-warn').hidden = true;
       edgeSelect.innerHTML = '';
       (map.getSource('road-edge') as import('maplibre-gl').GeoJSONSource).setData({ type: 'FeatureCollection', features: [] });
       render();
