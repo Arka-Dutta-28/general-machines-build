@@ -30,10 +30,11 @@ const num = (v) => (v === undefined ? undefined : Number.parseFloat(v));
 const pt = ({ lon, lat }) => [Math.round(lon * 1e6) / 1e6, Math.round(lat * 1e6) / 1e6];
 const closed = (g) => g.length > 3 && g[0].lat === g.at(-1).lat && g[0].lon === g.at(-1).lon;
 // Same height rule as the OpenMapTiles render_height the tiles carry: height, else levels x 3.66 m, else 5 m.
-const heights = (t) => ({
-  render_height: num(t.height) || (num(t['building:levels']) || 0) * 3.66 || 5,
-  render_min_height: num(t.min_height) || (num(t['building:min_level']) || 0) * 3.66 || 0,
-});
+// A base of 0 is left out (the map reads a missing base as the ground), to keep the file small.
+const heights = (t) => {
+  const base = num(t.min_height) || (num(t['building:min_level']) || 0) * 3.66;
+  return { render_height: num(t.height) || (num(t['building:levels']) || 0) * 3.66 || 5, ...(base && { render_min_height: base }) };
+};
 
 const features = [];
 for (const el of osm.elements) {
@@ -49,10 +50,8 @@ for (const el of osm.elements) {
         geometry: { type: 'MultiPolygon', coordinates: outers.map((m) => [m.geometry.map(pt)]) },
       });
   } else if (el.type === 'way' && ROADS.test(t.highway ?? '')) {
-    features.push({
-      type: 'Feature', id: el.id, properties: { highway: t.highway, ...(t.name && { name: t.name }) },
-      geometry: { type: 'LineString', coordinates: el.geometry.map(pt) },
-    });
+    // No id or name: only buildings are hidden by id, and only the road class is read.
+    features.push({ type: 'Feature', properties: { highway: t.highway }, geometry: { type: 'LineString', coordinates: el.geometry.map(pt) } });
   }
 }
 

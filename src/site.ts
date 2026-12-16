@@ -35,7 +35,7 @@ export function addBuildings(map: Map, source: Source) {
       paint: {
         'fill-extrusion-color': '#dcd7cf',
         'fill-extrusion-height': ['get', 'render_height'],
-        'fill-extrusion-base': ['get', 'render_min_height'],
+        'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], // the snapshot omits a base of 0
         'fill-extrusion-opacity': 0.92,
       },
     },
