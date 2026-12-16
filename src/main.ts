@@ -259,9 +259,11 @@ map.on('load', () => {
   };
 
   // The road side is an index into the corners. Adding or removing a corner renumbers the sides,
-  // so then the side whose midpoint is nearest the old road side's midpoint takes over.
+  // so then the side whose midpoint is nearest the old side's midpoint takes over. Typed widths
+  // follow their sides the same way.
   let roadEdge = 0;
-  let roadMid: LngLat | undefined;
+  let mids: LngLat[] = []; // each side's midpoint, as of the last sync
+  let typed: Record<number, string> = {}; // widths the user typed, by side
   let corners = 0;
   let autoRoad = true; // until the user picks a side, use the one nearest a mapped road
 
@@ -283,15 +285,22 @@ map.on('load', () => {
         // A guess made late, once the roads load, is part of the plot as it stands, not an undo step.
         if (mode !== 'draw') keep();
       }
-    } else if (ring.length !== corners && roadMid) {
-      const [x, y] = toLocal(roadMid);
-      const d = (i: number) => Math.hypot(mid(i)[0] - x, mid(i)[1] - y);
-      roadEdge = local.reduce((best, _, i) => (d(i) < d(best) ? i : best), 0);
+    } else if (ring.length !== corners && mids.length) {
+      const nearest = (old: LngLat) => {
+        const [x, y] = toLocal(old);
+        const d = (i: number) => Math.hypot(mid(i)[0] - x, mid(i)[1] - y);
+        return local.reduce((best, _, i) => (d(i) < d(best) ? i : best), 0);
+      };
+      roadEdge = nearest(mids[roadEdge]);
+      typed = Object.fromEntries(Object.entries(typed).map(([side, w]) => [nearest(mids[+side]), w]));
     }
     corners = ring.length;
     roadEdge = Math.min(roadEdge, ring.length - 1);
     const next = (roadEdge + 1) % ring.length;
-    roadMid = [(ring[roadEdge][0] + ring[next][0]) / 2, (ring[roadEdge][1] + ring[next][1]) / 2];
+    mids = ring.map((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    });
     edgeSelect.innerHTML = local
       .map((a, i) => {
         const b = local[(i + 1) % local.length];
@@ -563,8 +572,18 @@ map.on('load', () => {
     $('width-hint').textContent = (road ? `A guess for ${g.kind} (OSM: ${road}).` : `No mapped road beside this side, so ${g.metres} m is a guess.`) +
       ' Measure boundary to boundary, or check the land office record.';
   }
+  // A width the user typed for a side stays with that side; any other side gets a guess.
+  function typedWidth(width: string) {
+    widthInput.value = width;
+    $('width-guess').hidden = true;
+    $('width-hint').textContent = 'Boundary to boundary, as you entered it.';
+  }
   const pickRoad = (i: number) => {
-    if (i !== roadEdge) guessWidth(roadsBySide(map, plotRing() ?? [])[i]?.road); // the same side keeps a typed width
+    if (i !== roadEdge) {
+      const width = typed[i];
+      if (width === undefined) guessWidth(roadsBySide(map, plotRing() ?? [])[i]?.road);
+      else typedWidth(width);
+    }
     roadEdge = i;
     autoRoad = false;
     $('road-hint').textContent = '';
@@ -573,8 +592,8 @@ map.on('load', () => {
   };
   edgeSelect.addEventListener('change', () => pickRoad(Number(edgeSelect.value)));
   widthInput.addEventListener('input', () => {
-    $('width-guess').hidden = true;
-    $('width-hint').textContent = 'Boundary to boundary, as you entered it.';
+    typedWidth(widthInput.value);
+    typed[roadEdge] = widthInput.value;
     update();
     keep();
   });
@@ -603,7 +622,7 @@ map.on('load', () => {
 
   // Undo: the plot, with its road side and width, before each finished change.
   // widthHint is HTML, so the demo's source link survives Undo and Cancel.
-  type Road = { roadEdge: number; roadHint: string; width: string; widthHint: string; guessed: boolean };
+  type Road = { roadEdge: number; roadHint: string; width: string; widthHint: string; guessed: boolean; typed: Record<number, string> };
   type Plot = { ring: LngLat[] } & Road;
   const history: Plot[] = [];
   let stable: Plot | undefined; // the plot as of the last finished change
@@ -611,7 +630,7 @@ map.on('load', () => {
   let historyAt = 0; // history length then
   const road = (): Road => ({
     roadEdge, roadHint: $('road-hint').textContent ?? '',
-    width: widthInput.value, widthHint: $('width-hint').innerHTML, guessed: !$('width-guess').hidden,
+    width: widthInput.value, widthHint: $('width-hint').innerHTML, guessed: !$('width-guess').hidden, typed: { ...typed },
   });
   const current = (): Plot | undefined => {
     const ring = plotRing();
@@ -627,7 +646,7 @@ map.on('load', () => {
   }
   function restore(p: Plot) {
     // The road side first: adding the plot fires a change, which would otherwise guess a side.
-    [roadEdge, autoRoad, corners, roadMid] = [p.roadEdge, false, p.ring.length, undefined];
+    [roadEdge, autoRoad, corners, mids, typed] = [p.roadEdge, false, p.ring.length, [], { ...p.typed }];
     $('road-hint').textContent = p.roadHint;
     [widthInput.value, $('width-hint').innerHTML, $('width-guess').hidden] = [p.width, p.widthHint, !p.guessed];
     const geometry = { type: 'Polygon' as const, coordinates: [[...p.ring, p.ring[0]]] };
@@ -663,7 +682,7 @@ map.on('load', () => {
     if (next === 'draw') {
       draw.clear();
       plotId = undefined;
-      [autoRoad, roadMid, corners] = [true, undefined, 0];
+      [autoRoad, mids, corners, typed] = [true, [], 0, {}];
       $('road-hint').textContent = 'Close the plot first, then pick the side that faces the road.';
       update();
       hideBuildingsOn(map, null);
