@@ -292,7 +292,32 @@ map.on('load', () => {
       type: 'Feature', properties: {},
       geometry: { type: 'LineString', coordinates: [ring[roadEdge], ring[next]] },
     });
+    placeNumbers();
   }
+
+  // Side numbers on the map, as in the drop-down. Each sits just outside its side, clear of the dot
+  // between corners that adds a corner, and lets taps through. The road side's number is orange.
+  const numbers = document.createElement('div');
+  numbers.className = 'side-numbers';
+  map.getContainer().append(numbers);
+  function placeNumbers() {
+    const px = (plotRing() ?? []).map((p) => map.project(p));
+    while (numbers.children.length > px.length) numbers.lastChild!.remove();
+    while (numbers.children.length < px.length) numbers.append(document.createElement('span'));
+    const turn = Math.sign(px.reduce((s, a, i) => s + a.x * px[(i + 1) % px.length].y - px[(i + 1) % px.length].x * a.y, 0));
+    px.forEach((a, i) => {
+      const b = px[(i + 1) % px.length];
+      const [dx, dy] = [b.x - a.x, b.y - a.y];
+      const len = Math.hypot(dx, dy);
+      const out = (turn * 14) / (len || 1); // 14 px outward, whichever way the corners run on screen
+      const el = numbers.children[i] as HTMLElement;
+      el.textContent = String(i + 1);
+      el.hidden = len < 28; // too short on screen to label
+      el.classList.toggle('road', i === roadEdge);
+      el.style.transform = `translate(${(a.x + b.x) / 2 + dy * out}px, ${(a.y + b.y) / 2 - dx * out}px) translate(-50%, -50%)`;
+    });
+  }
+  map.on('move', placeNumbers);
 
   // Runs on every edit, including each frame of a drag, so it only measures and asks the worker.
   function update() {
@@ -332,6 +357,7 @@ map.on('load', () => {
       $('zone-warn').hidden = true;
       edgeSelect.innerHTML = '';
       (map.getSource('road-edge') as import('maplibre-gl').GeoJSONSource).setData({ type: 'FeatureCollection', features: [] });
+      placeNumbers();
       render();
     }
   }

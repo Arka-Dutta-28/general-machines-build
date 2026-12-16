@@ -481,6 +481,42 @@ button.small {
   font-weight: 400;
 }
 
+/* Side numbers on the map, as in the road-side drop-down. */
+.side-numbers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.side-numbers span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+}
+
+.side-numbers span.road {
+  border-color: var(--road);
+  background: var(--road);
+  color: #fff;
+}
+
+.side-numbers span[hidden] {
+  display: none;
+}
+
 /* The tabs of the phone sheet; hidden on wider screens, where both cards show. */
 .tabs {
   display: none;
