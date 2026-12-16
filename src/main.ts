@@ -10,10 +10,11 @@ import {
   type GeoJSONStoreFeatures,
 } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
-import { plotArea, localFrame, zoneShare, type LngLat, type XY } from './geo';
-import { createScene, dispose } from './scene';
+import { plotArea, localFrame, type LngLat, type XY } from './geo';
+import type { zoneShare } from './overlap';
+import type { createScene, dispose } from './scene';
 import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, roadsBySide, useSnapshot, widthGuess } from './site';
-import { buildMassing } from './envelope';
+import type { buildMassing } from './envelope';
 import { floorTable } from './floor-table.ts';
 import { verdict } from './verdict.ts';
 import { zone } from './rules/zone';
@@ -124,8 +125,17 @@ map.on('load', () => {
   status('Checking the plot against the rules');
   if (basemap === 'failed') useSnapshot(map);
   else if (!map.getSource('snapshot')) addBuildings(map, 'openmaptiles');
-  const three = createScene(map);
-  map.addLayer(three.layer);
+  // three.js comes in its own chunk, after the first result, so it does not hold up the engine's
+  // download. Until then this layer holds its place, above the buildings and below the drawing.
+  let three: (ReturnType<typeof createScene> & { dispose: typeof dispose; buildMassing: typeof buildMassing }) | undefined;
+  let gl: WebGL2RenderingContext;
+  map.addLayer({ id: 'three', type: 'custom', renderingMode: '3d', onAdd: (_, g) => void (gl = g), render: (g, o) => three?.layer.render(g, o) });
+  let threeAsked = false;
+  const loadThree = () => threeAsked || (threeAsked = true, Promise.all([import('./scene'), import('./envelope')]).then(([s, e]) => {
+    three = { ...s.createScene(map), dispose: s.dispose, buildMassing: e.buildMassing };
+    three.layer.onAdd!(map, gl);
+    render();
+  }));
 
   // Reject self-intersecting plots. While drawing, only check committed corners.
   const noSelfCrossing = (f: GeoJSONStoreFeatures, { updateType }: { updateType: string }) =>
@@ -195,9 +205,10 @@ map.on('load', () => {
   const ZONE_URL = new URL('zone-y10-4.geojson', document.baseURI).href;
   let zoneRings: LngLat[][] | undefined;
   let zoneFailed = false; // then the results say the zone is not checked
+  let share: typeof zoneShare | undefined; // in its own chunk, with the clipping library
   // The warning beside the limits and the verdict on a design both use this.
-  const shareOf = (ring: LngLat[]) => zoneRings && zoneShare(ring, zoneRings);
-  map.addSource('zone', { type: 'geojson', data: ZONE_URL });
+  const shareOf = (ring: LngLat[]) => zoneRings && share?.(ring, zoneRings);
+  map.addSource('zone', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({
     id: 'zone', type: 'line', source: 'zone',
     paint: { 'line-color': '#8c5a2b', 'line-width': 2, 'line-opacity': 0.5, 'line-dasharray': [3, 2] },
@@ -208,7 +219,13 @@ map.on('load', () => {
     id: 'zone-inside', type: 'line', source: 'zone',
     paint: { 'line-color': '#8c5a2b', 'line-width': 10, 'line-offset': -6, 'line-opacity': 0.2 },
   });
-  fetch(ZONE_URL).then((r) => r.json()).then((f) => { zoneRings = f.geometry.coordinates; update(); })
+  // One request draws the outline and measures against it.
+  Promise.all([fetch(ZONE_URL).then((r) => r.json()), import('./overlap')])
+    .then(([f, o]) => {
+      (map.getSource('zone') as import('maplibre-gl').GeoJSONSource).setData(f);
+      [zoneRings, share] = [f.geometry.coordinates, o.zoneShare];
+      update();
+    })
     .catch(() => { zoneFailed = true; update(); });
 
   // The side marked as facing the road, drawn on the map.
@@ -256,6 +273,7 @@ map.on('load', () => {
     if (data.id <= clearedAt) return; // The plot it describes has been removed.
     last = { ring, result: data.result };
     render();
+    loadThree();
   };
 
   // The road side is an index into the corners. Adding or removing a corner renumbers the sides,
@@ -385,7 +403,7 @@ map.on('load', () => {
 
   let comparing = false; // both designs side by side, in place of one design's card or the rule list
   function render() {
-    if (mass) three.scene.remove(mass.group), dispose(mass.group), (mass = undefined);
+    if (mass) three!.scene.remove(mass.group), three!.dispose(mass.group), (mass = undefined); // only three makes a mass
     const errors = $('errors');
     const out = (id: string, text: string) => ($(id).textContent = text);
     legend();
@@ -403,7 +421,7 @@ map.on('load', () => {
       $('design').innerHTML = '';
       $('tab-gfa').textContent = '';
       for (const el of document.querySelectorAll('.views small')) el.textContent = '';
-      three.repaint();
+      map.triggerRepaint();
       return;
     }
     const a = last.result;
@@ -430,9 +448,11 @@ map.on('load', () => {
       `Setbacks assume a building ${Number.isFinite(f.height) ? `up to ${h(f.height)} tall` : 'of any height'}${Number.isFinite(f.floors) ? ` and ${f.floors} storeys` : ''} with up to ${m2(f.gfa)} of floor area.` +
       (more ? ` A ${more} building falls into a stricter class (high-rise from 23 m, extra-large from 10,000 m²).` : ''));
 
-    three.setOrigin(last.ring[0]);
-    mass = buildMassing(a, view(), localFrame(last.ring[0]).toLocal);
-    three.scene.add(mass.group);
+    if (three) {
+      three.setOrigin(last.ring[0]);
+      mass = three.buildMassing(a, view(), localFrame(last.ring[0]).toLocal);
+      three.scene.add(mass.group);
+    }
     $('cuts').innerHTML = cutsHtml(a);
     $('rules-section').hidden = comparing || view() !== 'envelope'; // a design shows its own checklist, whose rule rows light the same parts
     $('legend-class-cap').hidden = !a.envelope.cuts.some((c) => c.kind === 'class-cap');
@@ -456,7 +476,7 @@ map.on('load', () => {
       el.classList.toggle('on', el.dataset.rule === on);
       el.setAttribute('aria-pressed', String(el.dataset.rule === picked));
     }
-    three.repaint();
+    map.triggerRepaint();
   }
   const ruleAt = (e: Event) => ((e.target as Element).closest?.('[data-rule]') as HTMLElement | null)?.dataset.rule as CutKind | undefined;
   document.addEventListener('pointerover', (e) => {

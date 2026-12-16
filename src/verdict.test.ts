@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { localFrame, zoneShare, type LngLat } from './geo.ts';
+import { localFrame, type LngLat } from './geo.ts';
+import { zoneShare } from './overlap.ts';
 import { analyse } from './engine/index.ts';
 import { zone } from './rules/zone.ts';
 import { verdict } from './verdict.ts';

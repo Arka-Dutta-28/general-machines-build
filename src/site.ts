@@ -1,5 +1,5 @@
 import type { ExpressionSpecification, Map, StyleSpecification } from 'maplibre-gl';
-import { localFrame, overlapTest, type LngLat, type XY } from './geo';
+import { localFrame, type LngLat, type XY } from './geo';
 
 // Buildings and roads come from the basemap's own vector tiles: OpenStreetMap data in the OpenMapTiles
 // schema, served by OpenFreeMap. Live Overpass queries were tried and dropped: on 2026-12-16 the main
@@ -69,8 +69,12 @@ export function useSnapshot(map: Map) {
 
 const hidden: Record<string, string> = {};
 
-/** Hide every building that overlaps the plot: the plot is built on from scratch. */
-export function hideBuildingsOn(map: Map, plot: LngLat[] | null) {
+/**
+ * Hide every building that overlaps the plot: the plot is built on from scratch. The overlap test
+ * loads in its own chunk after the map; calls still apply in the order made, as each waits on it.
+ */
+export async function hideBuildingsOn(map: Map, plot: LngLat[] | null) {
+  const { overlapTest } = await import('./overlap');
   for (const source of ['openmaptiles', 'snapshot'] as const) {
     const layer = layerOf(source);
     if (!map.getLayer(layer)) continue;
