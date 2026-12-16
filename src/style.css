@@ -269,6 +269,17 @@ button.link:disabled {
   cursor: default;
 }
 
+button:disabled,
+select:disabled,
+.views label:has(input:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button:disabled:hover {
+  background: #fff;
+}
+
 button[aria-pressed='true'] {
   background: var(--accent);
   color: #fff;

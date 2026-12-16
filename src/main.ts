@@ -311,7 +311,7 @@ map.on('load', () => {
       const b = px[(i + 1) % px.length];
       const [dx, dy] = [b.x - a.x, b.y - a.y];
       const len = Math.hypot(dx, dy);
-      const out = (turn * 14) / (len || 1); // 14 px outward, whichever way the corners run on screen
+      const out = (turn * 18) / (len || 1); // 18 px outward, whichever way the corners run on screen
       const el = numbers.children[i] as HTMLElement;
       el.textContent = String(i + 1);
       el.hidden = len < 28; // too short on screen to label
@@ -370,6 +370,8 @@ map.on('load', () => {
     const errors = $('errors');
     const out = (id: string, text: string) => ($(id).textContent = text);
     legend();
+    const ready = !!last && !('errors' in last.result);
+    for (const el of document.querySelectorAll<HTMLInputElement>('#views input, #compare')) el.disabled = !ready; // nothing to show yet
     if (!last || 'errors' in last.result) {
       for (const id of ['max-gfa', 'env-height', 'max-footprint', 'min-open']) out(id, '–');
       out('env-class', plotRing() ? '' : 'Draw a plot on the map to see what the rules allow.');
@@ -622,11 +624,13 @@ map.on('load', () => {
     hideBuildingsOn(map, plotRing());
   }
   function undo() {
+    if (mode === 'draw') return void (polygon.undoSize() && polygon.undo(), requestAnimationFrame(sync)); // the last corner placed
     if (mode !== 'idle' && mode !== 'edit') return;
     const p = history.pop();
     if (!p) return;
     restore(p);
     stable = p;
+    fresh = false; // "Plot closed." no longer describes the plot
     sync();
   }
 
@@ -643,7 +647,7 @@ map.on('load', () => {
       draw.clear();
       plotId = undefined;
       [autoRoad, roadMid, corners] = [true, undefined, 0];
-      $('road-hint').textContent = '';
+      $('road-hint').textContent = 'Close the plot first, then pick the side that faces the road.';
       update();
       hideBuildingsOn(map, null);
       draw.setMode('polygon');
@@ -686,16 +690,19 @@ map.on('load', () => {
     $('edit-plot').setAttribute('aria-pressed', String(mode === 'edit' || mode === 'remove'));
     $('draw-new').setAttribute('aria-pressed', String(mode === 'draw'));
     $('pick-road').setAttribute('aria-pressed', String(mode === 'road'));
-    ($('undo') as HTMLButtonElement).disabled = !history.length || (mode !== 'idle' && mode !== 'edit');
+    // While drawing there is no closed plot: count the corners, and keep the plot's other controls until it closes.
+    const drafting = mode === 'draw';
+    if (drafting) $('plot-corners').textContent = String(n);
+    for (const id of ['edit-plot', 'pick-road', 'road-edge']) ($(id) as HTMLButtonElement).disabled = drafting;
+    ($('undo') as HTMLButtonElement).disabled = drafting ? !n : !history.length || mode !== 'idle' && mode !== 'edit';
+    $('undo').textContent = drafting ? 'Undo last corner' : 'Undo last change';
   }
 
   $('edit-plot').addEventListener('click', () => {
-    if (mode === 'draw') cancel();
     setMode(mode === 'edit' || mode === 'remove' ? 'idle' : 'edit');
   });
   $('draw-new').addEventListener('click', () => mode !== 'draw' && setMode('draw'));
   $('pick-road').addEventListener('click', () => {
-    if (mode === 'draw') cancel();
     setMode(mode === 'road' ? back : 'road');
   });
   $('undo').addEventListener('click', undo);
@@ -758,6 +765,7 @@ map.on('load', () => {
   draw.on('finish', (id, { mode: from }) => {
     if (from === 'polygon') {
       plotId = id;
+      $('road-hint').textContent = '';
       guessWidth(undefined); // until a mapped road is found beside a side
       update();
       hideBuildingsOn(map, plotRing());
