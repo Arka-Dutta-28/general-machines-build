@@ -757,7 +757,7 @@ h3 {
 .sw.plot { border: 2px solid var(--accent); background: rgb(11 114 133 / 0.15); }
 .sw.road { height: 4px; border-radius: 2px; background: var(--road); }
 .sw.zone { height: 0; border-top: 2px dashed #8c5a2b; opacity: 0.7; }
-.sw.space { border: 1px solid var(--accent); background: rgb(11 114 133 / 0.3); }
+.sw.space { border: 1.5px dashed var(--accent); background: rgb(11 114 133 / 0.12); }
 .sw.mass { border: 1px solid var(--mass-edge); background: var(--mass); }
 .sw.existing { background: var(--existing); }
 .sw.road-setback { border: 1px solid var(--road-setback); background: rgb(240 140 0 / 0.4); }
