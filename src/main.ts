@@ -15,6 +15,7 @@ import { createScene, dispose } from './scene';
 import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, sideNearestRoad, useSnapshot } from './site';
 import { buildMassing } from './envelope';
 import { floorTable } from './floor-table.ts';
+import { verdict } from './verdict.ts';
 import { zone } from './rules/zone';
 import type { Analysis, Check, CutKind, Design, Kind, LimitedBy } from './engine/index.ts';
 import type { BuildingType } from './rules/types.ts';
@@ -184,6 +185,8 @@ map.on('load', () => {
   // A plot that is not wholly inside it gets a warning; the rules shown stay the Y.10 ones.
   const ZONE_URL = new URL('zone-y10-4.geojson', document.baseURI).href;
   let zoneRings: LngLat[][] | undefined;
+  // The warning beside the limits and the verdict on a design both use this.
+  const shareOf = (ring: LngLat[]) => zoneRings && zoneShare(ring, zoneRings);
   map.addSource('zone', { type: 'geojson', data: ZONE_URL });
   map.addLayer({
     id: 'zone', type: 'line', source: 'zone',
@@ -293,7 +296,7 @@ map.on('load', () => {
       const demo = ring.length === DEMO_PLOT.length && ring.every(([x, y], i) => Math.hypot(x - DEMO_PLOT[i][0], y - DEMO_PLOT[i][1]) < 1e-7);
       $('demo-note').hidden = !demo;
       $('hint').textContent = demo ? 'This is a demo plot. Draw a new plot, or edit its corners.' : '';
-      const share = zoneRings && zoneShare(ring, zoneRings);
+      const share = shareOf(ring);
       const warn = $('zone-warn');
       warn.hidden = !share || share === 'inside';
       warn.textContent = share === 'partly'
@@ -370,7 +373,7 @@ map.on('load', () => {
     $('rules-section').hidden = view() !== 'envelope'; // a design shows its own checklist, whose rule rows light the same parts
     $('legend-class-cap').hidden = !a.envelope.cuts.some((c) => c.kind === 'class-cap');
     if (picked && !a.envelope.cuts.some((c) => c.kind === picked)) picked = null; // the road no longer refuses a high-rise
-    $('design').innerHTML = view() === 'envelope' ? '' : designHtml(a.designs[view() as Kind], a);
+    $('design').innerHTML = view() === 'envelope' ? '' : designHtml(a.designs[view() as Kind], a, last.ring);
     showRule();
   }
 
@@ -442,9 +445,9 @@ map.on('load', () => {
       (l.byRoad ? '' : ` FAR ${zone.far.max} would take ${l.floorsShort} more floor${l.floorsShort > 1 ? 's' : ''} at this shape.`) + '</p>';
   }
 
-  function designHtml(d: Design | null, a: Analysis): string {
+  function designHtml(d: Design | null, a: Analysis, ring: LngLat[]): string {
     if (!d) return '<p class="verdict fail">No design of this kind fits this plot.</p>';
-    const failed = d.checks.filter((c) => !c.pass).length;
+    const { text, tone } = verdict(d, shareOf(ring));
     const rows = d.checks.map((c) => {
       const isHeight = /height/i.test(c.id);
       const vs = c.actual === undefined ? '' :
@@ -457,7 +460,7 @@ map.on('load', () => {
       `<li class="open"><span class="mark">${n.assumed ? 'Assumed, not measured' : 'Not checked'}</span><span>${esc(n.label)}</span><span class="src">${esc(n.source)}</span></li>`).join('');
     const notices = d.notices.map((n) => `<p class="hint">${esc(n.text)} <em>${esc(n.source)}</em></p>`).join('');
     return `
-      <p class="verdict ${d.pass ? 'pass' : 'fail'}">${d.pass ? 'Passes every check' : `${failed} check${failed > 1 ? 's' : ''} failed`}${open ? `, ${d.notChecked.length} points not checked` : ''}</p>
+      <p class="verdict ${tone}">${text}</p>
       <dl class="summary">
         <dt>Height</dt><dd>${h(d.height)}</dd>
         <dt>Floor area</dt><dd>${m2(d.gfa)}</dd>
