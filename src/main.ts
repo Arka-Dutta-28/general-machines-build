@@ -179,6 +179,7 @@ map.on('load', () => {
     ],
   });
   draw.start();
+  if (import.meta.env.DEV) Object.assign(window, { draw, polygon }); // for poking at drafts from the console
 
   let plotId: string | number | undefined;
   let mass: ReturnType<typeof buildMassing> | undefined;
@@ -638,7 +639,9 @@ map.on('load', () => {
     hideBuildingsOn(map, plotRing());
   }
   function undo() {
-    if (mode === 'draw') return void (polygon.undoSize() && polygon.undo(), requestAnimationFrame(sync)); // the last corner placed
+    // The last corner placed. Count it now: an animation frame can wait (a background window),
+    // and the count then lags the map by one press.
+    if (mode === 'draw') return void (polygon.undoSize() && polygon.undo(), sync());
     if (mode !== 'idle' && mode !== 'edit') return;
     const p = history.pop();
     if (!p) return;
@@ -729,7 +732,10 @@ map.on('load', () => {
     const target = e.target as Element;
     if (e.key === 'Escape') step >= 0 ? closeGuide() : mode !== 'idle' && cancel();
     else if (e.key === 'Enter' && mode === 'draw' && !target.closest?.('button, input, select')) $('finish-plot').click();
-    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !target.closest?.('input, select, textarea')) {
+    // Ctrl/Cmd+Z undoes, and Backspace too while drawing, wherever the focus is, except in a field
+    // where the keys edit text.
+    else if (((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' || e.key === 'Backspace' && mode === 'draw') &&
+      !target.matches?.('textarea, input:not([type=checkbox]):not([type=radio])')) {
       e.preventDefault();
       undo();
     }
@@ -774,7 +780,7 @@ map.on('load', () => {
 
   draw.on('change', (ids) => {
     if (plotId !== undefined && ids.includes(plotId)) update();
-    if (mode === 'draw') requestAnimationFrame(sync); // terra-draw counts the new corner just after the change
+    if (mode === 'draw') queueMicrotask(sync); // terra-draw counts the new corner just after the change
   });
   draw.on('finish', (id, { mode: from }) => {
     if (from === 'polygon') {
