@@ -461,6 +461,30 @@ input[type='number'] {
   margin-top: 10px;
 }
 
+/* The points a design leaves open, folded to one line under its verdict; "Show" reads as a link. */
+.open-points summary {
+  display: block;
+  margin-top: 8px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.open-points summary::-webkit-details-marker {
+  display: none;
+}
+
+.open-points :is(.show, .hide) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.open-points[open] .show,
+.open-points:not([open]) .hide {
+  display: none;
+}
+
 /* A heading with a small button at its right. */
 .section-head {
   display: flex;

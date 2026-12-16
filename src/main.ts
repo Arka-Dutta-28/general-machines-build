@@ -406,6 +406,7 @@ map.on('load', () => {
   }
 
   let comparing = false; // both designs side by side, in place of one design's card or the rule list
+  let pointsShown = false; // a design's open points, once shown, stay shown as the card redraws
   function render() {
     if (mass) three!.scene.remove(mass.group), three!.dispose(mass.group), (mass = undefined); // only three makes a mass
     const errors = $('errors');
@@ -572,10 +573,14 @@ map.on('load', () => {
     const open = d.notChecked.map((n) =>
       `<li class="open"><span class="mark">${n.assumed ? 'Assumed, not measured' : 'Not checked'}</span><span>${esc(n.label)}</span><span class="src">${esc(n.source)}</span></li>`).join('');
     const notices = d.notices.map((n) => `<p class="hint">${esc(n.text)} <em>${esc(n.source)}</em></p>`).join('');
-    // What the verdict leaves open sits right under it, before the figures (T20).
+    // What the verdict leaves open sits right under it, folded to one line so the figures stay in view (T20).
+    const n = d.notChecked.length;
     return `
       <p class="verdict"><span class="badge ${tone}">${text}</span></p>
-      ${open ? `<ul class="checks">${open}</ul>` : ''}${notices}
+      ${!n ? notices : `<details class="open-points"${pointsShown ? ' open' : ''}>
+        <summary>${n} point${n > 1 ? 's' : ''} assumed or not checked · <span class="show">Show</span><span class="hide">Hide</span></summary>
+        <ul class="checks">${open}</ul>${notices}
+      </details>`}
       <dl class="summary">
         <dt>Height</dt><dd>${h(d.height)}</dd>
         <dt>Floor area, parking included</dt><dd>${m2(d.gfa)}</dd>
@@ -637,6 +642,10 @@ map.on('load', () => {
     (document.querySelector(`input[name=view][value="${k === view() ? 'envelope' : k}"]`) as HTMLInputElement).checked = true;
     render();
   });
+  // 'toggle' does not bubble, so listen in the capture phase.
+  $('design').addEventListener('toggle', (e) => {
+    if ((e.target as Element).matches('.open-points')) pointsShown = (e.target as HTMLDetailsElement).open;
+  }, true);
 
   // Map modes. At rest the plot is locked, so a drag pans the map. Every other mode shows a banner on
   // the map with its instruction and Cancel; Esc cancels too.
