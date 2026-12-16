@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { area, inside, localFrame, overlapTest, zoneShare, type LngLat } from './geo.ts';
+import { area, inside, localFrame, type LngLat } from './geo.ts';
+import { overlapTest, zoneShare } from './overlap.ts';
 
 test('a plot is inside, partly inside or outside the traced zone', () => {
   const zone = JSON.parse(readFileSync(new URL('../public/zone-y10-4.geojson', import.meta.url), 'utf8')).geometry.coordinates as LngLat[][];

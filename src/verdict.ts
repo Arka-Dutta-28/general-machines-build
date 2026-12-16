@@ -1,5 +1,5 @@
 import type { Design } from './engine/index.ts';
-import type { zoneShare } from './geo.ts';
+import type { zoneShare } from './overlap.ts';
 
 /**
  * The badge above a design's checklist (D35). Solid green only when every point was checked; outlined

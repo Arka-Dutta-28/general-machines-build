@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Bangkok plot study</title>
     <link rel="icon" href="data:," />
+    <!-- The basemap style (BASEMAP in src/site.ts) and the two label fonts it asks for start downloading
+         with the page, not after the script and the tiles. If the style changes its fonts, update these. -->
+    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
+    <link rel="preload" href="https://tiles.openfreemap.org/styles/positron" as="fetch" crossorigin />
+    <link rel="preload" href="https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/0-255.pbf" as="fetch" crossorigin />
+    <link rel="preload" href="https://tiles.openfreemap.org/fonts/Noto%20Sans%20Italic/0-255.pbf" as="fetch" crossorigin />
   </head>
   <body>
     <div id="map"></div>

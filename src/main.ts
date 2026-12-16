@@ -10,10 +10,11 @@ import {
   type GeoJSONStoreFeatures,
 } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
-import { plotArea, localFrame, zoneShare, type LngLat, type XY } from './geo';
-import { createScene, dispose } from './scene';
+import { plotArea, localFrame, type LngLat, type XY } from './geo';
+import type { zoneShare } from './overlap';
+import type { createScene, dispose } from './scene';
 import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, roadsBySide, useSnapshot, widthGuess } from './site';
-import { buildMassing } from './envelope';
+import type { buildMassing } from './envelope';
 import { floorTable } from './floor-table.ts';
 import { verdict } from './verdict.ts';
 import { zone } from './rules/zone';
@@ -124,8 +125,17 @@ map.on('load', () => {
   status('Checking the plot against the rules');
   if (basemap === 'failed') useSnapshot(map);
   else if (!map.getSource('snapshot')) addBuildings(map, 'openmaptiles');
-  const three = createScene(map);
-  map.addLayer(three.layer);
+  // three.js comes in its own chunk, after the first result, so it does not hold up the engine's
+  // download. Until then this layer holds its place, above the buildings and below the drawing.
+  let three: (ReturnType<typeof createScene> & { dispose: typeof dispose; buildMassing: typeof buildMassing }) | undefined;
+  let gl: WebGL2RenderingContext;
+  map.addLayer({ id: 'three', type: 'custom', renderingMode: '3d', onAdd: (_, g) => void (gl = g), render: (g, o) => three?.layer.render(g, o) });
+  let threeAsked = false;
+  const loadThree = () => threeAsked || (threeAsked = true, Promise.all([import('./scene'), import('./envelope')]).then(([s, e]) => {
+    three = { ...s.createScene(map), dispose: s.dispose, buildMassing: e.buildMassing };
+    three.layer.onAdd!(map, gl);
+    render();
+  }));
 
   // Reject self-intersecting plots. While drawing, only check committed corners.
   const noSelfCrossing = (f: GeoJSONStoreFeatures, { updateType }: { updateType: string }) =>
@@ -179,6 +189,7 @@ map.on('load', () => {
     ],
   });
   draw.start();
+  if (import.meta.env.DEV) Object.assign(window, { draw, polygon }); // for poking at drafts from the console
 
   let plotId: string | number | undefined;
   let mass: ReturnType<typeof buildMassing> | undefined;
@@ -194,9 +205,10 @@ map.on('load', () => {
   const ZONE_URL = new URL('zone-y10-4.geojson', document.baseURI).href;
   let zoneRings: LngLat[][] | undefined;
   let zoneFailed = false; // then the results say the zone is not checked
+  let share: typeof zoneShare | undefined; // in its own chunk, with the clipping library
   // The warning beside the limits and the verdict on a design both use this.
-  const shareOf = (ring: LngLat[]) => zoneRings && zoneShare(ring, zoneRings);
-  map.addSource('zone', { type: 'geojson', data: ZONE_URL });
+  const shareOf = (ring: LngLat[]) => zoneRings && share?.(ring, zoneRings);
+  map.addSource('zone', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({
     id: 'zone', type: 'line', source: 'zone',
     paint: { 'line-color': '#8c5a2b', 'line-width': 2, 'line-opacity': 0.5, 'line-dasharray': [3, 2] },
@@ -207,7 +219,13 @@ map.on('load', () => {
     id: 'zone-inside', type: 'line', source: 'zone',
     paint: { 'line-color': '#8c5a2b', 'line-width': 10, 'line-offset': -6, 'line-opacity': 0.2 },
   });
-  fetch(ZONE_URL).then((r) => r.json()).then((f) => { zoneRings = f.geometry.coordinates; update(); })
+  // One request draws the outline and measures against it.
+  Promise.all([fetch(ZONE_URL).then((r) => r.json()), import('./overlap')])
+    .then(([f, o]) => {
+      (map.getSource('zone') as import('maplibre-gl').GeoJSONSource).setData(f);
+      [zoneRings, share] = [f.geometry.coordinates, o.zoneShare];
+      update();
+    })
     .catch(() => { zoneFailed = true; update(); });
 
   // The side marked as facing the road, drawn on the map.
@@ -255,12 +273,15 @@ map.on('load', () => {
     if (data.id <= clearedAt) return; // The plot it describes has been removed.
     last = { ring, result: data.result };
     render();
+    loadThree();
   };
 
   // The road side is an index into the corners. Adding or removing a corner renumbers the sides,
-  // so then the side whose midpoint is nearest the old road side's midpoint takes over.
+  // so then the side whose midpoint is nearest the old side's midpoint takes over. Typed widths
+  // follow their sides the same way.
   let roadEdge = 0;
-  let roadMid: LngLat | undefined;
+  let mids: LngLat[] = []; // each side's midpoint, as of the last sync
+  let typed: Record<number, string> = {}; // widths the user typed, by side
   let corners = 0;
   let autoRoad = true; // until the user picks a side, use the one nearest a mapped road
 
@@ -282,15 +303,22 @@ map.on('load', () => {
         // A guess made late, once the roads load, is part of the plot as it stands, not an undo step.
         if (mode !== 'draw') keep();
       }
-    } else if (ring.length !== corners && roadMid) {
-      const [x, y] = toLocal(roadMid);
-      const d = (i: number) => Math.hypot(mid(i)[0] - x, mid(i)[1] - y);
-      roadEdge = local.reduce((best, _, i) => (d(i) < d(best) ? i : best), 0);
+    } else if (ring.length !== corners && mids.length) {
+      const nearest = (old: LngLat) => {
+        const [x, y] = toLocal(old);
+        const d = (i: number) => Math.hypot(mid(i)[0] - x, mid(i)[1] - y);
+        return local.reduce((best, _, i) => (d(i) < d(best) ? i : best), 0);
+      };
+      roadEdge = nearest(mids[roadEdge]);
+      typed = Object.fromEntries(Object.entries(typed).map(([side, w]) => [nearest(mids[+side]), w]));
     }
     corners = ring.length;
     roadEdge = Math.min(roadEdge, ring.length - 1);
     const next = (roadEdge + 1) % ring.length;
-    roadMid = [(ring[roadEdge][0] + ring[next][0]) / 2, (ring[roadEdge][1] + ring[next][1]) / 2];
+    mids = ring.map((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    });
     edgeSelect.innerHTML = local
       .map((a, i) => {
         const b = local[(i + 1) % local.length];
@@ -375,7 +403,7 @@ map.on('load', () => {
 
   let comparing = false; // both designs side by side, in place of one design's card or the rule list
   function render() {
-    if (mass) three.scene.remove(mass.group), dispose(mass.group), (mass = undefined);
+    if (mass) three!.scene.remove(mass.group), three!.dispose(mass.group), (mass = undefined); // only three makes a mass
     const errors = $('errors');
     const out = (id: string, text: string) => ($(id).textContent = text);
     legend();
@@ -393,7 +421,7 @@ map.on('load', () => {
       $('design').innerHTML = '';
       $('tab-gfa').textContent = '';
       for (const el of document.querySelectorAll('.views small')) el.textContent = '';
-      three.repaint();
+      map.triggerRepaint();
       return;
     }
     const a = last.result;
@@ -420,9 +448,11 @@ map.on('load', () => {
       `Setbacks assume a building ${Number.isFinite(f.height) ? `up to ${h(f.height)} tall` : 'of any height'}${Number.isFinite(f.floors) ? ` and ${f.floors} storeys` : ''} with up to ${m2(f.gfa)} of floor area.` +
       (more ? ` A ${more} building falls into a stricter class (high-rise from 23 m, extra-large from 10,000 m²).` : ''));
 
-    three.setOrigin(last.ring[0]);
-    mass = buildMassing(a, view(), localFrame(last.ring[0]).toLocal);
-    three.scene.add(mass.group);
+    if (three) {
+      three.setOrigin(last.ring[0]);
+      mass = three.buildMassing(a, view(), localFrame(last.ring[0]).toLocal);
+      three.scene.add(mass.group);
+    }
     $('cuts').innerHTML = cutsHtml(a);
     $('rules-section').hidden = comparing || view() !== 'envelope'; // a design shows its own checklist, whose rule rows light the same parts
     $('legend-class-cap').hidden = !a.envelope.cuts.some((c) => c.kind === 'class-cap');
@@ -446,7 +476,7 @@ map.on('load', () => {
       el.classList.toggle('on', el.dataset.rule === on);
       el.setAttribute('aria-pressed', String(el.dataset.rule === picked));
     }
-    three.repaint();
+    map.triggerRepaint();
   }
   const ruleAt = (e: Event) => ((e.target as Element).closest?.('[data-rule]') as HTMLElement | null)?.dataset.rule as CutKind | undefined;
   document.addEventListener('pointerover', (e) => {
@@ -562,8 +592,18 @@ map.on('load', () => {
     $('width-hint').textContent = (road ? `A guess for ${g.kind} (OSM: ${road}).` : `No mapped road beside this side, so ${g.metres} m is a guess.`) +
       ' Measure boundary to boundary, or check the land office record.';
   }
+  // A width the user typed for a side stays with that side; any other side gets a guess.
+  function typedWidth(width: string) {
+    widthInput.value = width;
+    $('width-guess').hidden = true;
+    $('width-hint').textContent = 'Boundary to boundary, as you entered it.';
+  }
   const pickRoad = (i: number) => {
-    if (i !== roadEdge) guessWidth(roadsBySide(map, plotRing() ?? [])[i]?.road); // the same side keeps a typed width
+    if (i !== roadEdge) {
+      const width = typed[i];
+      if (width === undefined) guessWidth(roadsBySide(map, plotRing() ?? [])[i]?.road);
+      else typedWidth(width);
+    }
     roadEdge = i;
     autoRoad = false;
     $('road-hint').textContent = '';
@@ -572,8 +612,8 @@ map.on('load', () => {
   };
   edgeSelect.addEventListener('change', () => pickRoad(Number(edgeSelect.value)));
   widthInput.addEventListener('input', () => {
-    $('width-guess').hidden = true;
-    $('width-hint').textContent = 'Boundary to boundary, as you entered it.';
+    typedWidth(widthInput.value);
+    typed[roadEdge] = widthInput.value;
     update();
     keep();
   });
@@ -602,7 +642,7 @@ map.on('load', () => {
 
   // Undo: the plot, with its road side and width, before each finished change.
   // widthHint is HTML, so the demo's source link survives Undo and Cancel.
-  type Road = { roadEdge: number; roadHint: string; width: string; widthHint: string; guessed: boolean };
+  type Road = { roadEdge: number; roadHint: string; width: string; widthHint: string; guessed: boolean; typed: Record<number, string> };
   type Plot = { ring: LngLat[] } & Road;
   const history: Plot[] = [];
   let stable: Plot | undefined; // the plot as of the last finished change
@@ -610,7 +650,7 @@ map.on('load', () => {
   let historyAt = 0; // history length then
   const road = (): Road => ({
     roadEdge, roadHint: $('road-hint').textContent ?? '',
-    width: widthInput.value, widthHint: $('width-hint').innerHTML, guessed: !$('width-guess').hidden,
+    width: widthInput.value, widthHint: $('width-hint').innerHTML, guessed: !$('width-guess').hidden, typed: { ...typed },
   });
   const current = (): Plot | undefined => {
     const ring = plotRing();
@@ -626,7 +666,7 @@ map.on('load', () => {
   }
   function restore(p: Plot) {
     // The road side first: adding the plot fires a change, which would otherwise guess a side.
-    [roadEdge, autoRoad, corners, roadMid] = [p.roadEdge, false, p.ring.length, undefined];
+    [roadEdge, autoRoad, corners, mids, typed] = [p.roadEdge, false, p.ring.length, [], { ...p.typed }];
     $('road-hint').textContent = p.roadHint;
     [widthInput.value, $('width-hint').innerHTML, $('width-guess').hidden] = [p.width, p.widthHint, !p.guessed];
     const geometry = { type: 'Polygon' as const, coordinates: [[...p.ring, p.ring[0]]] };
@@ -638,7 +678,9 @@ map.on('load', () => {
     hideBuildingsOn(map, plotRing());
   }
   function undo() {
-    if (mode === 'draw') return void (polygon.undoSize() && polygon.undo(), requestAnimationFrame(sync)); // the last corner placed
+    // The last corner placed. Count it now: an animation frame can wait (a background window),
+    // and the count then lags the map by one press.
+    if (mode === 'draw') return void (polygon.undoSize() && polygon.undo(), sync());
     if (mode !== 'idle' && mode !== 'edit') return;
     const p = history.pop();
     if (!p) return;
@@ -660,7 +702,7 @@ map.on('load', () => {
     if (next === 'draw') {
       draw.clear();
       plotId = undefined;
-      [autoRoad, roadMid, corners] = [true, undefined, 0];
+      [autoRoad, mids, corners, typed] = [true, [], 0, {}];
       $('road-hint').textContent = 'Close the plot first, then pick the side that faces the road.';
       update();
       hideBuildingsOn(map, null);
@@ -729,7 +771,10 @@ map.on('load', () => {
     const target = e.target as Element;
     if (e.key === 'Escape') step >= 0 ? closeGuide() : mode !== 'idle' && cancel();
     else if (e.key === 'Enter' && mode === 'draw' && !target.closest?.('button, input, select')) $('finish-plot').click();
-    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !target.closest?.('input, select, textarea')) {
+    // Ctrl/Cmd+Z undoes, and Backspace too while drawing, wherever the focus is, except in a field
+    // where the keys edit text.
+    else if (((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' || e.key === 'Backspace' && mode === 'draw') &&
+      !target.matches?.('textarea, input:not([type=checkbox]):not([type=radio])')) {
       e.preventDefault();
       undo();
     }
@@ -774,7 +819,7 @@ map.on('load', () => {
 
   draw.on('change', (ids) => {
     if (plotId !== undefined && ids.includes(plotId)) update();
-    if (mode === 'draw') requestAnimationFrame(sync); // terra-draw counts the new corner just after the change
+    if (mode === 'draw') queueMicrotask(sync); // terra-draw counts the new corner just after the change
   });
   draw.on('finish', (id, { mode: from }) => {
     if (from === 'polygon') {
