@@ -327,7 +327,18 @@ Engine rule for non-road edges, set by the design's total height H:
 
 ## D37. A soi's width guess is 8 m, erring low; the demo stays at 12 m until the official widths land. Course; accepted by Arka.
 - A side facing a mapped minor road (a soi) gets an 8 m right-of-way guess (table in D8). 8 m errs low on purpose. A narrower road means a lower height plane, deeper setbacks under 10 m, and no high-rise below 10 m (D7), so a wrong guess can understate what may be built, not overstate it. The guess stays labelled until the user types a value.
-- The demo plot keeps 12 m, labelled as the demo's guess, because 8 m would rule out a high-rise and change every demo figure. Codex is looking up the official right-of-way of the demo street and of Soi 31 in the Watthana road-width inventory. When `research/road-widths.md` lands, both take the official values and the page cites the source (T19).
+- The demo plot keeps 12 m, labelled as the demo's guess, because 8 m would rule out a high-rise and change every demo figure. Codex is looking up the official right-of-way of the demo street and of Soi 31 in the Watthana road-width inventory. Codex's lookup has landed (`research/road-widths.md`): Soi 31 takes its official 12.50 m (D38); the demo keeps 12 m, with the official figure for the named soi on the page (D39).
+
+## D38. Soi 31's right-of-way is 12.50 m, from the Watthana district road inventory. Arka, on Codex's lookup.
+- Source: Watthana District Office, road, soi and sidewalk inventory, secondary roads, row 2: "สุขุมวิท 31 (สวัสดี) 1,633 เมตร 12.50 เมตร" (https://webportal.bangkok.go.th/public/vadhana/page/sub/4014; `research/road-widths.md`). The office example used 11 m as a scenario until now.
+- The Soi 31 fixture (`src/engine/fixtures/soi31.ts`) now carries `soi31OfficialWidth = 12.5` and a test case at that width. The 11 m and 12 m cases stay, as scenarios either side of the 12 m line.
+- **Consequence:** at 12.5 m the office's cl.36(2) road exception holds in the tool (12 m of right-of-way, 12 m of plot side on that road), so the 10,000 m² cap on operating area does not bind: the office may reach 17,920 m² (FAR 8) and the tower on podium reaches 12,004 m² at 58 m. Below 12 m, with no station within 500 m, it is capped: 9,522 m² at 11 m.
+- Limits: the inventory gives one width for the whole street and does not define its width column, so it does not certify the boundary-to-boundary width at this parcel. The other cl.36(2) conditions (the road runs through to another public road, at least 8 m at the other end, the 200 m band) are not checked (D19 known limits).
+
+## D39. The demo plot keeps 12 m; the page cites the named soi's official width. Arka, on Codex's lookup.
+- The demo fronts an unnamed branch (OSM way 24910685) off Soi Sukhumvit 23, which Watthana calls Soi Prasan Mit. The inventory lists Soi Prasan Mit at 12 m (main sois, row 4: "ซอยประสานมิตร 886 เมตร 12 เมตร"); the branch itself is not listed (`research/road-widths.md`).
+- The demo keeps 12 m and its "guess" tag. The hint under the width reads "Soi Prasan Mit is 12 m officially; this branch is not listed", linked to the inventory. A width the user types, or a new road side, replaces it as before (D8).
+- Why not 8 m from the soi table (D37): the nearest official figure for this street system is 12 m, and an unlisted branch has no better source.
 
 ## Errors caught
 

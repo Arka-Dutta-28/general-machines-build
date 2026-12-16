@@ -601,6 +601,7 @@ map.on('load', () => {
   let note = ''; // a one-off message in the banner, such as a missed tap
 
   // Undo: the plot, with its road side and width, before each finished change.
+  // widthHint is HTML, so the demo's source link survives Undo and Cancel.
   type Road = { roadEdge: number; roadHint: string; width: string; widthHint: string; guessed: boolean };
   type Plot = { ring: LngLat[] } & Road;
   const history: Plot[] = [];
@@ -609,7 +610,7 @@ map.on('load', () => {
   let historyAt = 0; // history length then
   const road = (): Road => ({
     roadEdge, roadHint: $('road-hint').textContent ?? '',
-    width: widthInput.value, widthHint: $('width-hint').textContent ?? '', guessed: !$('width-guess').hidden,
+    width: widthInput.value, widthHint: $('width-hint').innerHTML, guessed: !$('width-guess').hidden,
   });
   const current = (): Plot | undefined => {
     const ring = plotRing();
@@ -627,7 +628,7 @@ map.on('load', () => {
     // The road side first: adding the plot fires a change, which would otherwise guess a side.
     [roadEdge, autoRoad, corners, roadMid] = [p.roadEdge, false, p.ring.length, undefined];
     $('road-hint').textContent = p.roadHint;
-    [widthInput.value, $('width-hint').textContent, $('width-guess').hidden] = [p.width, p.widthHint, !p.guessed];
+    [widthInput.value, $('width-hint').innerHTML, $('width-guess').hidden] = [p.width, p.widthHint, !p.guessed];
     const geometry = { type: 'Polygon' as const, coordinates: [[...p.ring, p.ring[0]]] };
     if (plotId === undefined) {
       plotId = draw.getFeatureId();

@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-16 (agent/codex road widths and T18 retest merged; T19 done; deployed)
+1. Road widths (Watthana district inventory, `research/road-widths.md`): Soi 31 is 12.50 m officially (D38); the demo's branch is not listed, so the demo keeps 12 m and the page says "Soi Prasan Mit is 12 m officially; this branch is not listed", with a link (D39).
+2. Soi 31 office example: at the official 12.5 m an office can pass 10,000 m²; below 12 m it is capped. In numbers: 12,004 m² tower (58 m) at 12.5 m; 9,522 m² at 11 m with no station.
+3. Demo plot unchanged: 1,736 m², 12 m, max 13,888 m², tower 9,008 m², slab 7,840 m², outlined green badges.
+4. Tests: 61 pass, 0 fail (the Soi 31 test now also runs at 12.5 m). Codex's T18 retest: most points fixed, 6 of 6 live checks pass; first result on Slow 4G at a median 10.6 s.
+5. Next: T20 (Course: the points still open after the retest, and Slow 4G load time); rest of T1; write-up (T11, Arka).
+
 ## 2026-12-16 (agent/course T18 merged; deployed)
 1. Works (Course, T18, all 12 items): side numbers on the map; the right-of-way resets to a guess from the OSM road class on a new side (D8, D37); drawing disables the other plot controls and Undo removes the last corner (D36); the allowed space reads as a limit; D35 badges (solid green only with nothing open, outlined green "Passes the checked rules · N points not checked", amber for zone problems, red for failures); the zone line is shaded inside; a failed zone load says so; designs show their heights; "parking included" on every floor-area figure.
 2. Demo plot unchanged at 12 m (labelled the demo's guess): 13,888 m² max, 93.4 m, tower 9,008 m² and slab 7,840 m², both now an outlined green badge (2 and 5 points not checked).
