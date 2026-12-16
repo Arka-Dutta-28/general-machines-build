@@ -60,6 +60,9 @@ const status = (text: string | null) => {
 
 // MapLibre finds its worker next to its own module, which bundling moves. Point it at the real file.
 setWorkerUrl(workerUrl);
+// Started with the page so the engine has loaded by the time the map is ready: first result about
+// 0.7 s sooner on Slow 4G, the map about 0.2 s later (T20).
+const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
 
 const map = new Map({
   container: 'map',
@@ -245,7 +248,6 @@ map.on('load', () => {
 
   // One request at a time. A drag makes about 60 a second and the engine answers about 15, so
   // only the newest waits its turn. Every answer is drawn, so the 3D follows the pointer.
-  const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
   type Job = { request: Request; ring: LngLat[] };
   let running: Job | undefined;
   let next: Job | undefined;
