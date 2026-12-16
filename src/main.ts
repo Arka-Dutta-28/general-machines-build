@@ -193,6 +193,7 @@ map.on('load', () => {
   // A plot that is not wholly inside it gets a warning; the rules shown stay the Y.10 ones.
   const ZONE_URL = new URL('zone-y10-4.geojson', document.baseURI).href;
   let zoneRings: LngLat[][] | undefined;
+  let zoneFailed = false; // then the results say the zone is not checked
   // The warning beside the limits and the verdict on a design both use this.
   const shareOf = (ring: LngLat[]) => zoneRings && zoneShare(ring, zoneRings);
   map.addSource('zone', { type: 'geojson', data: ZONE_URL });
@@ -200,7 +201,14 @@ map.on('load', () => {
     id: 'zone', type: 'line', source: 'zone',
     paint: { 'line-color': '#8c5a2b', 'line-width': 2, 'line-opacity': 0.5, 'line-dasharray': [3, 2] },
   });
-  fetch(ZONE_URL).then((r) => r.json()).then((f) => { zoneRings = f.geometry.coordinates; update(); }).catch(() => {});
+  // A faint band along the inside of the line shows which side is the zone. The traced ring runs
+  // anticlockwise, so inside is on its left: a negative offset.
+  map.addLayer({
+    id: 'zone-inside', type: 'line', source: 'zone',
+    paint: { 'line-color': '#8c5a2b', 'line-width': 10, 'line-offset': -6, 'line-opacity': 0.2 },
+  });
+  fetch(ZONE_URL).then((r) => r.json()).then((f) => { zoneRings = f.geometry.coordinates; update(); })
+    .catch(() => { zoneFailed = true; update(); });
 
   // The side marked as facing the road, drawn on the map.
   map.addSource('road-edge', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -333,8 +341,9 @@ map.on('load', () => {
       $('hint').textContent = demo ? 'This is a demo plot. Draw a new plot, or edit its corners.' : '';
       const share = shareOf(ring);
       const warn = $('zone-warn');
-      warn.hidden = !share || share === 'inside';
-      warn.textContent = share === 'partly'
+      warn.hidden = !zoneFailed && (!share || share === 'inside');
+      warn.textContent = zoneFailed ? 'Zone outline did not load; the zone is not checked.'
+        : share === 'partly'
         ? 'This plot is only partly inside zone ย.10-4; the rules shown are for ย.10.'
         : 'This plot is outside zone ย.10-4; the rules shown are for ย.10.';
       syncEdges(ring);
