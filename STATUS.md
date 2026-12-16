@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-16 (agent/course T21 demo video merged; deployed)
+1. Demo video by Course: `docs/demo.mp4` (87 s, 1920 x 1080, 9.4 MB) and `docs/demo-hook.gif` (first 8 s), recorded from the live site. No app code changed; the freeze holds.
+2. GitHub's file page does not play the video, so the site serves a copy at `demo.mp4` (same file; git stores it once).
+3. The page header links to it: "Watch the 90-second demo". README.md (new) links to it and shows the GIF.
+4. Tests: 61 pass, 0 fail.
+5. Next: write-up (T11, Arka); transcripts and submission.
+
 ## 2026-12-16 (agent/course T20 items 4 and 6 merged; deployed; feature freeze)
 1. Works: the headline figures grey out when the plot is outside or partly inside ย.10-4 (item 4); a design's assumed and not-checked points and its notices sit right under the verdict, folded to one line ("2 points assumed or not checked · Show") (item 6); the engine worker starts with the page.
 2. Checked on the production build, online and with OpenFreeMap blocked: demo 13,888 m², tower 9,008 m², outlined green badge, the fold line, no console errors. Tests: 61 pass, 0 fail.
