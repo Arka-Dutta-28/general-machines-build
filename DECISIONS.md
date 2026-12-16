@@ -276,10 +276,15 @@ Engine rule for non-road edges, set by the design's total height H:
 - Offices and other commercial buildings are listed in cl.52(6) by use, so they need the front space at any size (D21).
 - Still stricter than the law: the 1/6-of-perimeter share counts only the space on the road side; cl.52(6) also lets connected side space count.
 
-## D32. The ย.10-4 outline on the map, and a warning for plots outside it. Lead; Arka's wording.
+## D32. The ย.10-4 outline on the map, a warning for plots outside it, and amber verdicts. Lead and Team; Arka's wording.
 - The page draws Codex's trace of ย.10-4 (D17) as a faint dashed line, with a row in the map key.
 - For each plot it measures the part inside the zone (polygon intersection in metres, `zoneShare` in `src/geo.ts`, test in `src/geo.test.ts`). The whole plot must be inside: the zone is concave, so testing corners alone is not enough.
 - Outside: "This plot is outside zone ย.10-4; the rules shown are for ย.10." Partly inside: "This plot is only partly inside zone ย.10-4; the rules shown are for ย.10." The rules shown do not change.
+- **Verdicts (Team, `src/verdict.ts`, with a test).** A design that passes every check is green ("Passes every check") only when the whole plot is inside ย.10-4. Otherwise the verdict is amber:
+  - outside: "Meets the ย.10 rules, but the plot is outside zone ย.10-4";
+  - partly inside: "Meets the ย.10 rules, but the plot is only partly inside zone ย.10-4";
+  - outline not loaded (or failed to load): "Meets the ย.10 rules, but the zone has not been checked". The warning beside the limits stays hidden then, since there is no result to show.
+- A design that fails a check stays red and says how many failed, wherever the plot is. Points not checked are counted in the verdict in every case. The same verdict shows in the single-design card and in Compare designs (Course), so the two never disagree.
 - Slivers under 1 m² are ignored either way. The trace is map-level accurate (road edges and canal banks are offsets from OSM centrelines), so a plot within a few metres of the line can be misjudged; `research/zone-y10-4.md` lists each offset.
 - Other Y.10 areas are not traced, so a plot in another ย.10 area is reported as outside ย.10-4. That is true, and the rules shown would still be the right ones.
 
@@ -293,7 +298,7 @@ Engine rule for non-road edges, set by the design's total height H:
 - BMA cl.55 asks for clear space all round a building: at least 1 m, and at least 2 m when the building is over 15 m. The road-setback bands (D9) give only 1 to 2 m on a road 8 to 20 m wide, so a building of 15 to 23 m could stand closer than 2 m to the road boundary. Team found 7 of 385 passing designs on random plots that do.
 - **Question:** may the road itself count as the clear space, or must the 2 m lie inside the plot? **Arka: strict reading.** A building over 15 m keeps at least 2 m of clear space inside the plot on the road side too. The road setback is then max(road band, 2 m) above 15 m, and max(road band, 1 m) otherwise.
 - Lead's note: the clause speaks of space around the building on its own land, and the strict reading can only make the allowed space smaller. It costs at most 1 m on the road side for buildings of 15–23 m on 8–20 m roads.
-- Engine: not in yet. T17 (Team).
+- **Engine: in** (T17, Team). Above 15 m the road side keeps at least 2 m inside the plot. On Team's 385 random passing designs, the 7 that stood closer now keep 2 m. One expected figure in `src/engine/cuts.test.ts` moved from 35.2 m to 36 m for this.
 
 ## Errors caught
 

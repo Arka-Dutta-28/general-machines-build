@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-16 (agent/team T17 and zone verdict, agent/course Compare designs and phone sheet, agent/codex usability retest merged; deployed)
+1. Works: a building over 15 m keeps 2 m clear inside the plot on the road side (Team, D34); the verdict is amber when the plot is outside or partly inside ย.10-4, or the zone has not been checked (Team, D32); both designs side by side with "Show in 3D" (Course); on a phone the cards are a sheet at the foot with Plot and Results tabs (Course).
+2. Merge: Course's compare table had its own verdict; it now uses Team's, so both views give the same amber or green line.
+3. Tests: 61 pass, 0 fail, including Team's verdict test and Course's test that the 3D draws with no three.js error.
+4. Demo plot unchanged: 1,736 m², max 13,888 m², tower 9,008 m², slab 7,840 m², green verdict, no zone warning.
+5. Next: T18 (Course: the usability points still open after Codex's retest); rest of T1 (airport height zones, no-build areas); write-up (T11, Arka).
+
 ## 2026-12-16 (agent/course onboarding, agent/team T16 a and e, agent/codex usability review merged; deployed)
 1. Works: numbered steps, a banner for each map mode with Cancel, undo, and a first-visit guide (Course, D33); road-setback bands only for the buildings the law names, and "Assumed, not measured" rows for fire access and the rear walkway (Team, T16 done). Demo plot unchanged: 13,888 m² max, tower 9,008 m², slab 7,840 m², no zone warning.
 2. Decided: D33 (plot locked unless Edit corners is on; a new plot opens in edit mode; picking the road side is not an undo step; the guide shows once per browser). D34 (Arka: over 15 m, 2 m of clear space inside the plot on the road side, BMA cl.55 strict); not in the engine yet, T17 (Team). D9 and D11 corrected on Team's note.
