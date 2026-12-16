@@ -319,7 +319,7 @@ map.on('load', () => {
       const b = px[(i + 1) % px.length];
       const [dx, dy] = [b.x - a.x, b.y - a.y];
       const len = Math.hypot(dx, dy);
-      const out = (turn * 18) / (len || 1); // 18 px outward, whichever way the corners run on screen
+      const out = (turn * 22) / (len || 1); // 22 px outward, whichever way the corners run on screen
       const el = numbers.children[i] as HTMLElement;
       el.textContent = String(i + 1);
       el.hidden = len < 28; // too short on screen to label
@@ -823,6 +823,9 @@ map.on('load', () => {
     },
   ];
   let step = -1;
+  /** Phones: centre the map in the space above `el`, the sheet or the guide card over it. */
+  const clearOf = (el: HTMLElement) =>
+    map.easeTo({ padding: { ...map.getPadding(), bottom: innerHeight - el.getBoundingClientRect().top }, duration: 300 });
   function guide(i: number) {
     document.querySelector('.guide-on')?.classList.remove('guide-on');
     step = i;
@@ -830,6 +833,7 @@ map.on('load', () => {
     card.hidden = i < 0;
     if (i < 0) {
       try { localStorage.setItem('gm-guide', 'seen'); } catch { /* private browsing: the guide shows again next time */ }
+      if (innerWidth <= 640) clearOf($('panels'));
       return;
     }
     const { at, near, title, text } = GUIDE[i] as (typeof GUIDE)[number] & { near?: string };
@@ -848,6 +852,7 @@ map.on('load', () => {
     const wide = innerWidth > 640;
     card.style.left = wide ? `${panel.left < innerWidth / 2 ? panel.right + 16 : panel.left - 16 - card.offsetWidth}px` : '';
     card.style.top = wide ? `${Math.max(16, Math.min(r.top, innerHeight - card.offsetHeight - 16))}px` : '';
+    if (!wide) clearOf(card); // a phone: lift the plot above the card, so the side and number it names show
     ($('guide-next') as HTMLButtonElement).focus();
   }
   const closeGuide = () => step >= 0 && guide(-1);
