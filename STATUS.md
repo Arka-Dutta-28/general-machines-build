@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-16 (agent/course T18 merged; deployed)
+1. Works (Course, T18, all 12 items): side numbers on the map; the right-of-way resets to a guess from the OSM road class on a new side (D8, D37); drawing disables the other plot controls and Undo removes the last corner (D36); the allowed space reads as a limit; D35 badges (solid green only with nothing open, outlined green "Passes the checked rules · N points not checked", amber for zone problems, red for failures); the zone line is shaded inside; a failed zone load says so; designs show their heights; "parking included" on every floor-area figure.
+2. Demo plot unchanged at 12 m (labelled the demo's guess): 13,888 m² max, 93.4 m, tower 9,008 m² and slab 7,840 m², both now an outlined green badge (2 and 5 points not checked).
+3. Tests: 61 pass, 0 fail. Course ran Codex's 6 live tests on its branch: all pass.
+4. Waiting: Codex's official right-of-way for the demo street and Soi 31 (`research/road-widths.md`, T19); the lead then sets both and cites the source on the page.
+5. Next: T19; rest of T1 (airport height zones, no-build areas); write-up (T11, Arka).
+
 ## 2026-12-16 (agent/team T17 and zone verdict, agent/course Compare designs and phone sheet, agent/codex usability retest merged; deployed)
 1. Works: a building over 15 m keeps 2 m clear inside the plot on the road side (Team, D34); the verdict is amber when the plot is outside or partly inside ย.10-4, or the zone has not been checked (Team, D32); both designs side by side with "Show in 3D" (Course); on a phone the cards are a sheet at the foot with Plot and Results tabs (Course).
 2. Merge: Course's compare table had its own verdict; it now uses Team's, so both views give the same amber or green line.

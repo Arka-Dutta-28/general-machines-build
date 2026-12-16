@@ -321,6 +321,14 @@ Engine rule for non-road edges, set by the design's total height H:
 - Why: "Passes every check, 2 points not checked" in solid green read as overall approval (Codex's usability retest). Amber would mix this case with the zone warnings.
 - Not yet built: T18 item 7 (Course). Until then the page shows the old solid-green line.
 
+## D36. While a plot is being drawn, the other plot controls are disabled. Course; accepted by Arka.
+- During drawing, Pick on map, the road-side list and Edit corners are disabled, and the road step says "Close the plot first, then pick the side that faces the road." The design switch and Compare designs wait for a result.
+- The alternative was to keep the draft through a road pick. Disabling is simpler and cannot drop a draft without notice. Cancel and Esc still drop it, on purpose, and Undo removes the last corner.
+
+## D37. A soi's width guess is 8 m, erring low; the demo stays at 12 m until the official widths land. Course; accepted by Arka.
+- A side facing a mapped minor road (a soi) gets an 8 m right-of-way guess (table in D8). 8 m errs low on purpose. A narrower road means a lower height plane, deeper setbacks under 10 m, and no high-rise below 10 m (D7), so a wrong guess can understate what may be built, not overstate it. The guess stays labelled until the user types a value.
+- The demo plot keeps 12 m, labelled as the demo's guess, because 8 m would rule out a high-rise and change every demo figure. Codex is looking up the official right-of-way of the demo street and of Soi 31 in the Watthana road-width inventory. When `research/road-widths.md` lands, both take the official values and the page cites the source (T19).
+
 ## Errors caught
 
 ### By Codex, checking D19–D23 against the Thai text (relayed by Arka, 2026-12-16)
