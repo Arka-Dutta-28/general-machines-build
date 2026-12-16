@@ -60,6 +60,9 @@ const status = (text: string | null) => {
 
 // MapLibre finds its worker next to its own module, which bundling moves. Point it at the real file.
 setWorkerUrl(workerUrl);
+// Started with the page so the engine has loaded by the time the map is ready: first result about
+// 0.7 s sooner on Slow 4G, the map about 0.2 s later (T20).
+const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
 
 const map = new Map({
   container: 'map',
@@ -245,7 +248,6 @@ map.on('load', () => {
 
   // One request at a time. A drag makes about 60 a second and the engine answers about 15, so
   // only the newest waits its turn. Every answer is drawn, so the 3D follows the pointer.
-  const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
   type Job = { request: Request; ring: LngLat[] };
   let running: Job | undefined;
   let next: Job | undefined;
@@ -370,6 +372,7 @@ map.on('load', () => {
       const share = shareOf(ring);
       const warn = $('zone-warn');
       warn.hidden = !zoneFailed && (!share || share === 'inside');
+      $('panels').classList.toggle('off-zone', share === 'partly' || share === 'outside');
       warn.textContent = zoneFailed ? 'Zone outline did not load; the zone is not checked.'
         : share === 'partly'
         ? 'This plot is only partly inside zone ย.10-4; the rules shown are for ย.10.'
@@ -394,6 +397,7 @@ map.on('load', () => {
       $('demo-note').hidden = true;
       $('hint').textContent = '';
       $('zone-warn').hidden = true;
+      $('panels').classList.remove('off-zone');
       edgeSelect.innerHTML = '';
       (map.getSource('road-edge') as import('maplibre-gl').GeoJSONSource).setData({ type: 'FeatureCollection', features: [] });
       placeNumbers();
@@ -402,6 +406,7 @@ map.on('load', () => {
   }
 
   let comparing = false; // both designs side by side, in place of one design's card or the rule list
+  let pointsShown = false; // a design's open points, once shown, stay shown as the card redraws
   function render() {
     if (mass) three!.scene.remove(mass.group), three!.dispose(mass.group), (mass = undefined); // only three makes a mass
     const errors = $('errors');
@@ -568,8 +573,14 @@ map.on('load', () => {
     const open = d.notChecked.map((n) =>
       `<li class="open"><span class="mark">${n.assumed ? 'Assumed, not measured' : 'Not checked'}</span><span>${esc(n.label)}</span><span class="src">${esc(n.source)}</span></li>`).join('');
     const notices = d.notices.map((n) => `<p class="hint">${esc(n.text)} <em>${esc(n.source)}</em></p>`).join('');
+    // What the verdict leaves open sits right under it, folded to one line so the figures stay in view (T20).
+    const n = d.notChecked.length;
     return `
       <p class="verdict"><span class="badge ${tone}">${text}</span></p>
+      ${!n ? notices : `<details class="open-points"${pointsShown ? ' open' : ''}>
+        <summary>${n} point${n > 1 ? 's' : ''} assumed or not checked · <span class="show">Show</span><span class="hide">Hide</span></summary>
+        <ul class="checks">${open}</ul>${notices}
+      </details>`}
       <dl class="summary">
         <dt>Height</dt><dd>${h(d.height)}</dd>
         <dt>Floor area, parking included</dt><dd>${m2(d.gfa)}</dd>
@@ -580,7 +591,7 @@ map.on('load', () => {
       </dl>
       ${limitHtml(d.limitedBy, d.gfa / a.plotArea)}
       ${floorTable(d, a.plotArea, a.envelope.assumes.type)}
-      <ul class="checks">${rows}${open}</ul>${notices}`;
+      <ul class="checks">${rows}</ul>`;
   }
 
   // A new road side, or a new plot's first side, gets a width guessed from that road's class (D8),
@@ -631,6 +642,10 @@ map.on('load', () => {
     (document.querySelector(`input[name=view][value="${k === view() ? 'envelope' : k}"]`) as HTMLInputElement).checked = true;
     render();
   });
+  // 'toggle' does not bubble, so listen in the capture phase.
+  $('design').addEventListener('toggle', (e) => {
+    if ((e.target as Element).matches('.open-points')) pointsShown = (e.target as HTMLDetailsElement).open;
+  }, true);
 
   // Map modes. At rest the plot is locked, so a drag pans the map. Every other mode shows a banner on
   // the map with its instruction and Cancel; Esc cancels too.
