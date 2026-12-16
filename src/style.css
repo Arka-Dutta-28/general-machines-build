@@ -392,12 +392,23 @@ input[type='number'] {
 /* One design: verdict, figures, then each check with its value in a right-hand column. */
 .verdict {
   margin: 16px 0 0;
-  font-weight: 600;
 }
 
-.verdict.fail { color: var(--fail); }
-.verdict.pass { color: var(--pass); }
-.verdict.warn { color: #8a4b00; } /* as in .notice */
+/* D35: solid green only when every point was checked; outlined green when some were not. */
+.badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1.5px solid;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.badge.pass { border-color: var(--pass); background: var(--pass); color: #fff; }
+.badge.partial { border-color: var(--pass); background: #fff; color: var(--pass); }
+.badge.fail { border-color: var(--fail); background: var(--fail); color: #fff; }
+.badge.warn { border-color: #e0a95a; background: #fff4e5; color: #8a4b00; } /* as in .notice */
 
 .summary {
   margin-top: 10px;
@@ -468,21 +479,6 @@ button.small {
   padding: 4px 6px;
   font-size: 13px;
   font-weight: 400;
-}
-
-.compare .pass {
-  font-weight: 600;
-  color: var(--pass);
-}
-
-.compare .fail {
-  font-weight: 600;
-  color: var(--fail);
-}
-
-.compare .warn {
-  font-weight: 600;
-  color: #8a4b00; /* as in .notice and .verdict.warn */
 }
 
 /* The tabs of the phone sheet; hidden on wider screens, where both cards show. */

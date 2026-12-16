@@ -471,7 +471,7 @@ map.on('load', () => {
     const limit = ({ limitedBy: l }: Design) => !l ? '–' : !l.floorsShort ? 'Nothing: it uses all the floor area allowed'
       : `${esc(l.label)}${l.value === undefined ? '' : `, ${unit(l.value, l.unit)}`}<small>${esc(l.clause)}</small>`;
     return `<table class="compare"><thead><tr><td></td>${head}</tr><tr><td></td>${show}</tr></thead><tbody>
-      ${row('Verdict', (d) => { const v = verdict(d, share); return `<span class="${v.tone}">${v.text}</span>`; })}
+      ${row('Verdict', (d) => { const v = verdict(d, share); return `<span class="badge ${v.tone}">${v.text}</span>`; })}
       ${row('Floor area', (d) => m2(d.gfa))}
       ${row('Floor area ratio', (d) => `${(d.gfa / a.plotArea).toFixed(2)} of ${zone.far.max}`)}
       ${row('Height', (d) => h(d.height))}
@@ -496,7 +496,7 @@ map.on('load', () => {
       `<li class="open"><span class="mark">${n.assumed ? 'Assumed, not measured' : 'Not checked'}</span><span>${esc(n.label)}</span><span class="src">${esc(n.source)}</span></li>`).join('');
     const notices = d.notices.map((n) => `<p class="hint">${esc(n.text)} <em>${esc(n.source)}</em></p>`).join('');
     return `
-      <p class="verdict ${tone}">${text}</p>
+      <p class="verdict"><span class="badge ${tone}">${text}</span></p>
       <dl class="summary">
         <dt>Height</dt><dd>${h(d.height)}</dd>
         <dt>Floor area</dt><dd>${m2(d.gfa)}</dd>
