@@ -217,6 +217,16 @@ dd {
   letter-spacing: -0.01em;
 }
 
+#zone-warn:not([hidden]) + .stats {
+  margin-top: 12px;
+}
+
+/* Outside or partly outside ย.10-4 these are the zone's figures, not the plot's answer: grey them under the warning. */
+.off-zone :is(.stats dd, #tab-gfa) {
+  color: var(--muted);
+  font-weight: 400;
+}
+
 /* Controls share one height and one border. */
 button,
 select,

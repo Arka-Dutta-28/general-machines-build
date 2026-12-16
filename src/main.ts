@@ -372,6 +372,7 @@ map.on('load', () => {
       const share = shareOf(ring);
       const warn = $('zone-warn');
       warn.hidden = !zoneFailed && (!share || share === 'inside');
+      $('panels').classList.toggle('off-zone', share === 'partly' || share === 'outside');
       warn.textContent = zoneFailed ? 'Zone outline did not load; the zone is not checked.'
         : share === 'partly'
         ? 'This plot is only partly inside zone ย.10-4; the rules shown are for ย.10.'
@@ -396,6 +397,7 @@ map.on('load', () => {
       $('demo-note').hidden = true;
       $('hint').textContent = '';
       $('zone-warn').hidden = true;
+      $('panels').classList.remove('off-zone');
       edgeSelect.innerHTML = '';
       (map.getSource('road-edge') as import('maplibre-gl').GeoJSONSource).setData({ type: 'FeatureCollection', features: [] });
       placeNumbers();
