@@ -572,8 +572,10 @@ map.on('load', () => {
     const open = d.notChecked.map((n) =>
       `<li class="open"><span class="mark">${n.assumed ? 'Assumed, not measured' : 'Not checked'}</span><span>${esc(n.label)}</span><span class="src">${esc(n.source)}</span></li>`).join('');
     const notices = d.notices.map((n) => `<p class="hint">${esc(n.text)} <em>${esc(n.source)}</em></p>`).join('');
+    // What the verdict leaves open sits right under it, before the figures (T20).
     return `
       <p class="verdict"><span class="badge ${tone}">${text}</span></p>
+      ${open ? `<ul class="checks">${open}</ul>` : ''}${notices}
       <dl class="summary">
         <dt>Height</dt><dd>${h(d.height)}</dd>
         <dt>Floor area, parking included</dt><dd>${m2(d.gfa)}</dd>
@@ -584,7 +586,7 @@ map.on('load', () => {
       </dl>
       ${limitHtml(d.limitedBy, d.gfa / a.plotArea)}
       ${floorTable(d, a.plotArea, a.envelope.assumes.type)}
-      <ul class="checks">${rows}${open}</ul>${notices}`;
+      <ul class="checks">${rows}</ul>`;
   }
 
   // A new road side, or a new plot's first side, gets a width guessed from that road's class (D8),
