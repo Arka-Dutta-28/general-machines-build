@@ -392,6 +392,7 @@ map.on('load', () => {
       errors.textContent = last && 'errors' in last.result ? last.result.errors.join(' ') : '';
       $('design').innerHTML = '';
       $('tab-gfa').textContent = '';
+      for (const el of document.querySelectorAll('.views small')) el.textContent = '';
       three.repaint();
       return;
     }
@@ -400,6 +401,9 @@ map.on('load', () => {
     out('max-gfa', m2(a.limits.maxFloorArea));
     out('tab-gfa', m2(a.limits.maxFloorArea));
     out('env-height', h(a.envelope.height));
+    // Each choice's height under its name, so it is plain which design is the lower one.
+    for (const k of ['envelope', 'tower-on-podium', 'slab'] as const)
+      out(`h-${k}`, k === 'envelope' ? `up to ${h(a.envelope.height)}` : a.designs[k] ? h(a.designs[k]!.height) : 'does not fit');
     // Rounded toward the safe side, so the two add up to the plot.
     const footprint = Math.floor(a.limits.maxFootprint + 1e-6);
     out('max-footprint', m2(footprint));
@@ -511,7 +515,7 @@ map.on('load', () => {
       : `${esc(l.label)}${l.value === undefined ? '' : `, ${unit(l.value, l.unit)}`}<small>${esc(l.clause)}</small>`;
     return `<table class="compare"><thead><tr><td></td>${head}</tr><tr><td></td>${show}</tr></thead><tbody>
       ${row('Verdict', (d) => { const v = verdict(d, share); return `<span class="badge ${v.tone}">${v.text}</span>`; })}
-      ${row('Floor area', (d) => m2(d.gfa))}
+      ${row('Floor area, parking included', (d) => m2(d.gfa))}
       ${row('Floor area ratio', (d) => `${(d.gfa / a.plotArea).toFixed(2)} of ${zone.far.max}`)}
       ${row('Height', (d) => h(d.height))}
       ${row('Floors', (d) => String(d.floorAreas.length))}
@@ -538,7 +542,7 @@ map.on('load', () => {
       <p class="verdict"><span class="badge ${tone}">${text}</span></p>
       <dl class="summary">
         <dt>Height</dt><dd>${h(d.height)}</dd>
-        <dt>Floor area</dt><dd>${m2(d.gfa)}</dd>
+        <dt>Floor area, parking included</dt><dd>${m2(d.gfa)}</dd>
         <dt>Floor area ratio</dt><dd>${(d.gfa / a.plotArea).toFixed(2)} of ${zone.far.max}</dd>
         <dt>Footprint</dt><dd>${m2(d.footprint)}</dd>
         <dt>Open space</dt><dd>${m2(a.plotArea - d.footprint)}</dd>
@@ -799,7 +803,7 @@ map.on('load', () => {
     if (autoRoad && plotRing()) update();
   });
 
-  // First-visit guide: three short steps, each beside the part of the page it explains.
+  // First-visit guide: the form's three numbered steps, then the results, each beside the part it explains.
   const GUIDE = [
     {
       at: 'step-plot', title: 'Draw your plot',
@@ -807,11 +811,15 @@ map.on('load', () => {
     },
     {
       at: 'step-road', title: 'Pick the road',
-      text: `The orange line marks the side that faces the road. It sets the setbacks and the height limit. If it is wrong, press Pick on map and ${press.toLowerCase()} the right side, then enter the road width.`,
+      text: `The orange side faces the road. It sets the setbacks and the height limit. If it is wrong, press Pick on map and ${press.toLowerCase()} the right side. The road width is a guess until you enter it.`,
+    },
+    {
+      at: 'step-type', title: 'Choose the building type',
+      text: 'Condominium or office. Each has its own parking rate and size rules, so the results change with it.',
     },
     {
       at: 'results', near: 'views', title: 'Read the results',
-      text: `The results show what the zone allows: the most floor area, and the space a building may fill, in 3D. ${touch ? 'Tap' : 'Point at'} a rule to see what it takes away, or show a design that fits.`,
+      text: `The results show the most floor area the zone allows. The dashed shape on the map is the space a building may fill: a limit, not a design. ${touch ? 'Tap' : 'Point at'} a rule to see what it takes away, or show one of two designs.`,
     },
   ];
   let step = -1;
@@ -828,7 +836,7 @@ map.on('load', () => {
     const el = $(at);
     tab(el.closest('.panel')!.id as Tab);
     el.classList.add('guide-on');
-    el.scrollIntoView({ block: 'nearest' });
+    $(near ?? at).scrollIntoView({ block: 'nearest' }); // on a phone, the control the step names
     $('guide-count').textContent = `Step ${i + 1} of ${GUIDE.length}`;
     $('guide-title').textContent = title;
     $('guide-text').textContent = text;
