@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-16 (agent/course T20 merged; deployed)
+1. Works (Course, T20 items 1, 2, 7, the three Arka briefed): a typed width stays with its side; Undo, Ctrl/Cmd+Z and Backspace each remove exactly the last draft corner; three.js and the clipping code load after the map, the snapshot and zone file are smaller, and the basemap style and fonts preload.
+2. Slow 4G (Chrome preset, Course's run, median of 5): map 9.31 → 8.08 s, first result 10.18 → 9.16 s. Main script 512 → 345 kB gzipped.
+3. Checked by the lead on the production build, online and with OpenFreeMap blocked: demo 13,888 m², tower 9,008 m² with the outlined green badge, offline copy and 3D draw, no console errors. Tests: 61 pass, 0 fail.
+4. Not started: T20 items 3–6, which the lead added from Codex's review (flatter map while drawing, dim headline figures outside the zone, footprint and open space in Compare, assumptions next to the verdict). Unassigned until Arka says.
+5. Next: write-up (T11, Arka); rest of T1 (airport height zones, no-build areas).
+
 ## 2026-12-16 (agent/codex road widths and T18 retest merged; T19 done; deployed)
 1. Road widths (Watthana district inventory, `research/road-widths.md`): Soi 31 is 12.50 m officially (D38); the demo's branch is not listed, so the demo keeps 12 m and the page says "Soi Prasan Mit is 12 m officially; this branch is not listed", with a link (D39).
 2. Soi 31 office example: at the official 12.5 m an office can pass 10,000 m²; below 12 m it is capped. In numbers: 12,004 m² tower (58 m) at 12.5 m; 9,522 m² at 11 m with no station.
