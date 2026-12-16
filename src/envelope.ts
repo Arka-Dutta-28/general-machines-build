@@ -58,9 +58,10 @@ function surface(shape: MultiPolygon, toLocal: (p: LngLat) => XY, fill: THREE.Ma
 export function buildMassing(a: Analysis, view: 'envelope' | Kind, toLocal: (p: LngLat) => XY) {
   const group = new THREE.Group();
   const design = view === 'envelope' ? null : a.designs[view];
-  const shown = { fill: design ? 0.08 : 0.25, edge: design ? 0.35 : 1 };
+  // Light, with dashed edges, so the space reads as a limit, not a building; fainter still behind a design.
+  const shown = { fill: design ? 0.04 : 0.14, edge: design ? 0.3 : 0.9 };
   const envFill = see(ACCENT, shown.fill);
-  const envEdge = line(ACCENT, shown.edge);
+  const envEdge = new THREE.LineDashedMaterial({ color: ACCENT, dashSize: 1.2, gapSize: 0.9, transparent: true, opacity: shown.edge });
   for (const s of a.envelope.slices)
     for (const polygon of s.geometry.coordinates)
       group.add(...prism(polygon, toLocal, s.properties.base, s.properties.top, envFill, envEdge));
@@ -68,6 +69,7 @@ export function buildMassing(a: Analysis, view: 'envelope' | Kind, toLocal: (p: 
   const slopeFill = see(ACCENT, shown.fill, THREE.DoubleSide);
   // No slope when the space stops below it; three.js logs an error for add() with nothing, so add one by one.
   for (const o of surface(a.envelope.slope, toLocal, slopeFill, envEdge)) group.add(o);
+  group.traverse((o) => o instanceof THREE.LineSegments && o.computeLineDistances()); // the dashes need them
 
   const cuts = new Map<CutKind, THREE.Group>();
   for (const c of a.envelope.cuts) {
@@ -99,7 +101,6 @@ export function buildMassing(a: Analysis, view: 'envelope' | Kind, toLocal: (p: 
     const fade = !!kind && !!cuts.get(kind)?.children.length;
     envFill.opacity = slopeFill.opacity = fade ? 0.05 : shown.fill;
     envEdge.opacity = fade ? 0.15 : shown.edge;
-    envEdge.transparent = envEdge.opacity < 1;
   };
   return { group, highlight };
 }

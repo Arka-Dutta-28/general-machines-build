@@ -13,7 +13,7 @@ const verdicts = (ring: LngLat[]) => {
   assert.ok(!('errors' in a));
   return Object.values(a.designs).map((d) => {
     assert.ok(d?.pass);
-    return verdict(d, zoneShare(ring, outline));
+    return { ...verdict(d, zoneShare(ring, outline)), open: d.notChecked.length };
   });
 };
 // The same plots as geo.test.ts: the demo plot, the old Soi 12 plot, and a box astride Sukhumvit Road.
@@ -21,11 +21,16 @@ const demo: LngLat[] = [[100.5643, 13.738295], [100.56469, 13.738242], [100.5647
 const outside: LngLat[] = [[100.5588, 13.73625], [100.559188, 13.736214], [100.559244, 13.736521], [100.558966, 13.736648], [100.558763, 13.736503]];
 const partly = ([[-30, -60], [30, -60], [30, 60], [-30, 60]] as [number, number][]).map(localFrame([100.5645, 13.7343]).toLngLat);
 
-test('a passing design on a plot inside ย.10-4 passes every check', () => {
+test('a passing design inside ย.10-4 is solid green only when every point was checked (D35)', () => {
   for (const v of verdicts(demo)) {
-    assert.match(v.text, /^Passes every check/);
-    assert.equal(v.tone, 'pass');
+    assert.ok(v.open > 0, 'the demo designs leave points not checked');
+    assert.equal(v.text, `Passes the checked rules · ${v.open} points not checked`);
+    assert.equal(v.tone, 'partial');
   }
+  const d = { pass: true, checks: [], notChecked: [] };
+  assert.deepEqual(verdict(d, 'inside'), { text: 'Passes every check', tone: 'pass' });
+  const open = { label: 'x', source: 'x', assumed: true };
+  assert.deepEqual(verdict({ ...d, notChecked: [open] }, 'inside'), { text: 'Passes the checked rules · 1 point not checked', tone: 'partial' });
 });
 
 test('outside ย.10-4 the verdict says so, and never "Passes every check"', () => {

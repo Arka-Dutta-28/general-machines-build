@@ -12,7 +12,7 @@ import {
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
 import { plotArea, localFrame, zoneShare, type LngLat, type XY } from './geo';
 import { createScene, dispose } from './scene';
-import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, sideNearestRoad, useSnapshot } from './site';
+import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, roadsBySide, useSnapshot, widthGuess } from './site';
 import { buildMassing } from './envelope';
 import { floorTable } from './floor-table.ts';
 import { verdict } from './verdict.ts';
@@ -193,6 +193,7 @@ map.on('load', () => {
   // A plot that is not wholly inside it gets a warning; the rules shown stay the Y.10 ones.
   const ZONE_URL = new URL('zone-y10-4.geojson', document.baseURI).href;
   let zoneRings: LngLat[][] | undefined;
+  let zoneFailed = false; // then the results say the zone is not checked
   // The warning beside the limits and the verdict on a design both use this.
   const shareOf = (ring: LngLat[]) => zoneRings && zoneShare(ring, zoneRings);
   map.addSource('zone', { type: 'geojson', data: ZONE_URL });
@@ -200,7 +201,14 @@ map.on('load', () => {
     id: 'zone', type: 'line', source: 'zone',
     paint: { 'line-color': '#8c5a2b', 'line-width': 2, 'line-opacity': 0.5, 'line-dasharray': [3, 2] },
   });
-  fetch(ZONE_URL).then((r) => r.json()).then((f) => { zoneRings = f.geometry.coordinates; update(); }).catch(() => {});
+  // A faint band along the inside of the line shows which side is the zone. The traced ring runs
+  // anticlockwise, so inside is on its left: a negative offset.
+  map.addLayer({
+    id: 'zone-inside', type: 'line', source: 'zone',
+    paint: { 'line-color': '#8c5a2b', 'line-width': 10, 'line-offset': -6, 'line-opacity': 0.2 },
+  });
+  fetch(ZONE_URL).then((r) => r.json()).then((f) => { zoneRings = f.geometry.coordinates; update(); })
+    .catch(() => { zoneFailed = true; update(); });
 
   // The side marked as facing the road, drawn on the map.
   map.addSource('road-edge', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -264,13 +272,15 @@ map.on('load', () => {
       return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     };
     if (autoRoad) {
-      const side = sideNearestRoad(map, ring);
+      const near = roadsBySide(map, ring);
+      const side = near.reduce((best, r, i) => (r && r.metres < (near[best]?.metres ?? Infinity) ? i : best), -1);
       if (side >= 0) {
         roadEdge = side;
         autoRoad = false;
         $('road-hint').textContent = 'Set to the side nearest a mapped road. Change it if the plot faces another road.';
+        guessWidth(near[side]!.road);
         // A guess made late, once the roads load, is part of the plot as it stands, not an undo step.
-        if (stable && mode !== 'draw') [stable.roadEdge, stable.roadHint] = [side, $('road-hint').textContent];
+        if (mode !== 'draw') keep();
       }
     } else if (ring.length !== corners && roadMid) {
       const [x, y] = toLocal(roadMid);
@@ -292,7 +302,32 @@ map.on('load', () => {
       type: 'Feature', properties: {},
       geometry: { type: 'LineString', coordinates: [ring[roadEdge], ring[next]] },
     });
+    placeNumbers();
   }
+
+  // Side numbers on the map, as in the drop-down. Each sits just outside its side, clear of the dot
+  // between corners that adds a corner, and lets taps through. The road side's number is orange.
+  const numbers = document.createElement('div');
+  numbers.className = 'side-numbers';
+  map.getContainer().append(numbers);
+  function placeNumbers() {
+    const px = (plotRing() ?? []).map((p) => map.project(p));
+    while (numbers.children.length > px.length) numbers.lastChild!.remove();
+    while (numbers.children.length < px.length) numbers.append(document.createElement('span'));
+    const turn = Math.sign(px.reduce((s, a, i) => s + a.x * px[(i + 1) % px.length].y - px[(i + 1) % px.length].x * a.y, 0));
+    px.forEach((a, i) => {
+      const b = px[(i + 1) % px.length];
+      const [dx, dy] = [b.x - a.x, b.y - a.y];
+      const len = Math.hypot(dx, dy);
+      const out = (turn * 22) / (len || 1); // 22 px outward, whichever way the corners run on screen
+      const el = numbers.children[i] as HTMLElement;
+      el.textContent = String(i + 1);
+      el.hidden = len < 28; // too short on screen to label
+      el.classList.toggle('road', i === roadEdge);
+      el.style.transform = `translate(${(a.x + b.x) / 2 + dy * out}px, ${(a.y + b.y) / 2 - dx * out}px) translate(-50%, -50%)`;
+    });
+  }
+  map.on('move', placeNumbers);
 
   // Runs on every edit, including each frame of a drag, so it only measures and asks the worker.
   function update() {
@@ -306,8 +341,9 @@ map.on('load', () => {
       $('hint').textContent = demo ? 'This is a demo plot. Draw a new plot, or edit its corners.' : '';
       const share = shareOf(ring);
       const warn = $('zone-warn');
-      warn.hidden = !share || share === 'inside';
-      warn.textContent = share === 'partly'
+      warn.hidden = !zoneFailed && (!share || share === 'inside');
+      warn.textContent = zoneFailed ? 'Zone outline did not load; the zone is not checked.'
+        : share === 'partly'
         ? 'This plot is only partly inside zone ย.10-4; the rules shown are for ย.10.'
         : 'This plot is outside zone ย.10-4; the rules shown are for ย.10.';
       syncEdges(ring);
@@ -332,6 +368,7 @@ map.on('load', () => {
       $('zone-warn').hidden = true;
       edgeSelect.innerHTML = '';
       (map.getSource('road-edge') as import('maplibre-gl').GeoJSONSource).setData({ type: 'FeatureCollection', features: [] });
+      placeNumbers();
       render();
     }
   }
@@ -342,6 +379,8 @@ map.on('load', () => {
     const errors = $('errors');
     const out = (id: string, text: string) => ($(id).textContent = text);
     legend();
+    const ready = !!last && !('errors' in last.result);
+    for (const el of document.querySelectorAll<HTMLInputElement>('#views input, #compare')) el.disabled = !ready; // nothing to show yet
     if (!last || 'errors' in last.result) {
       for (const id of ['max-gfa', 'env-height', 'max-footprint', 'min-open']) out(id, '–');
       out('env-class', plotRing() ? '' : 'Draw a plot on the map to see what the rules allow.');
@@ -353,6 +392,7 @@ map.on('load', () => {
       errors.textContent = last && 'errors' in last.result ? last.result.errors.join(' ') : '';
       $('design').innerHTML = '';
       $('tab-gfa').textContent = '';
+      for (const el of document.querySelectorAll('.views small')) el.textContent = '';
       three.repaint();
       return;
     }
@@ -361,6 +401,9 @@ map.on('load', () => {
     out('max-gfa', m2(a.limits.maxFloorArea));
     out('tab-gfa', m2(a.limits.maxFloorArea));
     out('env-height', h(a.envelope.height));
+    // Each choice's height under its name, so it is plain which design is the lower one.
+    for (const k of ['envelope', 'tower-on-podium', 'slab'] as const)
+      out(`h-${k}`, k === 'envelope' ? `up to ${h(a.envelope.height)}` : a.designs[k] ? h(a.designs[k]!.height) : 'does not fit');
     // Rounded toward the safe side, so the two add up to the plot.
     const footprint = Math.floor(a.limits.maxFootprint + 1e-6);
     out('max-footprint', m2(footprint));
@@ -471,8 +514,8 @@ map.on('load', () => {
     const limit = ({ limitedBy: l }: Design) => !l ? '–' : !l.floorsShort ? 'Nothing: it uses all the floor area allowed'
       : `${esc(l.label)}${l.value === undefined ? '' : `, ${unit(l.value, l.unit)}`}<small>${esc(l.clause)}</small>`;
     return `<table class="compare"><thead><tr><td></td>${head}</tr><tr><td></td>${show}</tr></thead><tbody>
-      ${row('Verdict', (d) => { const v = verdict(d, share); return `<span class="${v.tone}">${v.text}</span>`; })}
-      ${row('Floor area', (d) => m2(d.gfa))}
+      ${row('Verdict', (d) => { const v = verdict(d, share); return `<span class="badge ${v.tone}">${v.text}</span>`; })}
+      ${row('Floor area, parking included', (d) => m2(d.gfa))}
       ${row('Floor area ratio', (d) => `${(d.gfa / a.plotArea).toFixed(2)} of ${zone.far.max}`)}
       ${row('Height', (d) => h(d.height))}
       ${row('Floors', (d) => String(d.floorAreas.length))}
@@ -496,10 +539,10 @@ map.on('load', () => {
       `<li class="open"><span class="mark">${n.assumed ? 'Assumed, not measured' : 'Not checked'}</span><span>${esc(n.label)}</span><span class="src">${esc(n.source)}</span></li>`).join('');
     const notices = d.notices.map((n) => `<p class="hint">${esc(n.text)} <em>${esc(n.source)}</em></p>`).join('');
     return `
-      <p class="verdict ${tone}">${text}</p>
+      <p class="verdict"><span class="badge ${tone}">${text}</span></p>
       <dl class="summary">
         <dt>Height</dt><dd>${h(d.height)}</dd>
-        <dt>Floor area</dt><dd>${m2(d.gfa)}</dd>
+        <dt>Floor area, parking included</dt><dd>${m2(d.gfa)}</dd>
         <dt>Floor area ratio</dt><dd>${(d.gfa / a.plotArea).toFixed(2)} of ${zone.far.max}</dd>
         <dt>Footprint</dt><dd>${m2(d.footprint)}</dd>
         <dt>Open space</dt><dd>${m2(a.plotArea - d.footprint)}</dd>
@@ -510,15 +553,30 @@ map.on('load', () => {
       <ul class="checks">${rows}${open}</ul>${notices}`;
   }
 
+  // A new road side, or a new plot's first side, gets a width guessed from that road's class (D8),
+  // marked as a guess until the user types a width.
+  function guessWidth(road: string | undefined) {
+    const g = widthGuess(road);
+    widthInput.value = String(g.metres);
+    $('width-guess').hidden = false;
+    $('width-hint').textContent = (road ? `A guess for ${g.kind} (OSM: ${road}).` : `No mapped road beside this side, so ${g.metres} m is a guess.`) +
+      ' Measure boundary to boundary, or check the land office record.';
+  }
   const pickRoad = (i: number) => {
+    if (i !== roadEdge) guessWidth(roadsBySide(map, plotRing() ?? [])[i]?.road); // the same side keeps a typed width
     roadEdge = i;
     autoRoad = false;
     $('road-hint').textContent = '';
     update();
-    if (stable) [stable.roadEdge, stable.roadHint] = [i, '']; // undo keeps the side picked since
+    keep(); // undo keeps the side picked since
   };
   edgeSelect.addEventListener('change', () => pickRoad(Number(edgeSelect.value)));
-  widthInput.addEventListener('input', update);
+  widthInput.addEventListener('input', () => {
+    $('width-guess').hidden = true;
+    $('width-hint').textContent = 'Boundary to boundary, as you entered it.';
+    update();
+    keep();
+  });
   typeSelect.addEventListener('change', update);
   stationBox.addEventListener('change', update);
   $('views').addEventListener('change', render);
@@ -542,16 +600,23 @@ map.on('load', () => {
   let fresh = false; // editing a plot that was just drawn
   let note = ''; // a one-off message in the banner, such as a missed tap
 
-  // Undo: the plot, with its road side, before each finished change.
-  type Plot = { ring: LngLat[]; roadEdge: number; roadHint: string };
+  // Undo: the plot, with its road side and width, before each finished change.
+  type Road = { roadEdge: number; roadHint: string; width: string; widthHint: string; guessed: boolean };
+  type Plot = { ring: LngLat[] } & Road;
   const history: Plot[] = [];
   let stable: Plot | undefined; // the plot as of the last finished change
   let before: Plot | undefined; // the plot when editing or drawing began, for Cancel
   let historyAt = 0; // history length then
+  const road = (): Road => ({
+    roadEdge, roadHint: $('road-hint').textContent ?? '',
+    width: widthInput.value, widthHint: $('width-hint').textContent ?? '', guessed: !$('width-guess').hidden,
+  });
   const current = (): Plot | undefined => {
     const ring = plotRing();
-    return ring ? { ring, roadEdge, roadHint: $('road-hint').textContent ?? '' } : undefined;
+    return ring ? { ring, ...road() } : undefined;
   };
+  // The road side and width are not undo steps (D33): a change to them updates the plot as it stands.
+  const keep = () => stable && Object.assign(stable, road());
   function commit() {
     const now = current();
     if (stable && JSON.stringify(now) !== JSON.stringify(stable)) history.push(stable);
@@ -562,6 +627,7 @@ map.on('load', () => {
     // The road side first: adding the plot fires a change, which would otherwise guess a side.
     [roadEdge, autoRoad, corners, roadMid] = [p.roadEdge, false, p.ring.length, undefined];
     $('road-hint').textContent = p.roadHint;
+    [widthInput.value, $('width-hint').textContent, $('width-guess').hidden] = [p.width, p.widthHint, !p.guessed];
     const geometry = { type: 'Polygon' as const, coordinates: [[...p.ring, p.ring[0]]] };
     if (plotId === undefined) {
       plotId = draw.getFeatureId();
@@ -571,11 +637,13 @@ map.on('load', () => {
     hideBuildingsOn(map, plotRing());
   }
   function undo() {
+    if (mode === 'draw') return void (polygon.undoSize() && polygon.undo(), requestAnimationFrame(sync)); // the last corner placed
     if (mode !== 'idle' && mode !== 'edit') return;
     const p = history.pop();
     if (!p) return;
     restore(p);
     stable = p;
+    fresh = false; // "Plot closed." no longer describes the plot
     sync();
   }
 
@@ -592,7 +660,7 @@ map.on('load', () => {
       draw.clear();
       plotId = undefined;
       [autoRoad, roadMid, corners] = [true, undefined, 0];
-      $('road-hint').textContent = '';
+      $('road-hint').textContent = 'Close the plot first, then pick the side that faces the road.';
       update();
       hideBuildingsOn(map, null);
       draw.setMode('polygon');
@@ -635,16 +703,19 @@ map.on('load', () => {
     $('edit-plot').setAttribute('aria-pressed', String(mode === 'edit' || mode === 'remove'));
     $('draw-new').setAttribute('aria-pressed', String(mode === 'draw'));
     $('pick-road').setAttribute('aria-pressed', String(mode === 'road'));
-    ($('undo') as HTMLButtonElement).disabled = !history.length || (mode !== 'idle' && mode !== 'edit');
+    // While drawing there is no closed plot: count the corners, and keep the plot's other controls until it closes.
+    const drafting = mode === 'draw';
+    if (drafting) $('plot-corners').textContent = String(n);
+    for (const id of ['edit-plot', 'pick-road', 'road-edge']) ($(id) as HTMLButtonElement).disabled = drafting;
+    ($('undo') as HTMLButtonElement).disabled = drafting ? !n : !history.length || mode !== 'idle' && mode !== 'edit';
+    $('undo').textContent = drafting ? 'Undo last corner' : 'Undo last change';
   }
 
   $('edit-plot').addEventListener('click', () => {
-    if (mode === 'draw') cancel();
     setMode(mode === 'edit' || mode === 'remove' ? 'idle' : 'edit');
   });
   $('draw-new').addEventListener('click', () => mode !== 'draw' && setMode('draw'));
   $('pick-road').addEventListener('click', () => {
-    if (mode === 'draw') cancel();
     setMode(mode === 'road' ? back : 'road');
   });
   $('undo').addEventListener('click', undo);
@@ -707,6 +778,8 @@ map.on('load', () => {
   draw.on('finish', (id, { mode: from }) => {
     if (from === 'polygon') {
       plotId = id;
+      $('road-hint').textContent = '';
+      guessWidth(undefined); // until a mapped road is found beside a side
       update();
       hideBuildingsOn(map, plotRing());
       history.length = Math.min(history.length, historyAt);
@@ -730,7 +803,7 @@ map.on('load', () => {
     if (autoRoad && plotRing()) update();
   });
 
-  // First-visit guide: three short steps, each beside the part of the page it explains.
+  // First-visit guide: the form's three numbered steps, then the results, each beside the part it explains.
   const GUIDE = [
     {
       at: 'step-plot', title: 'Draw your plot',
@@ -738,14 +811,21 @@ map.on('load', () => {
     },
     {
       at: 'step-road', title: 'Pick the road',
-      text: `The orange line marks the side that faces the road. It sets the setbacks and the height limit. If it is wrong, press Pick on map and ${press.toLowerCase()} the right side, then enter the road width.`,
+      text: `The orange side faces the road. It sets the setbacks and the height limit. If it is wrong, press Pick on map and ${press.toLowerCase()} the right side. The road width is a guess until you enter it.`,
+    },
+    {
+      at: 'step-type', title: 'Choose the building type',
+      text: 'Condominium or office. Each has its own parking rate and size rules, so the results change with it.',
     },
     {
       at: 'results', near: 'views', title: 'Read the results',
-      text: `The results show what the zone allows: the most floor area, and the space a building may fill, in 3D. ${touch ? 'Tap' : 'Point at'} a rule to see what it takes away, or show a design that fits.`,
+      text: `The results show the most floor area the zone allows. The dashed shape on the map is the space a building may fill: a limit, not a design. ${touch ? 'Tap' : 'Point at'} a rule to see what it takes away, or show one of two designs.`,
     },
   ];
   let step = -1;
+  /** Phones: centre the map in the space above `el`, the sheet or the guide card over it. */
+  const clearOf = (el: HTMLElement) =>
+    map.easeTo({ padding: { ...map.getPadding(), bottom: innerHeight - el.getBoundingClientRect().top }, duration: 300 });
   function guide(i: number) {
     document.querySelector('.guide-on')?.classList.remove('guide-on');
     step = i;
@@ -753,13 +833,14 @@ map.on('load', () => {
     card.hidden = i < 0;
     if (i < 0) {
       try { localStorage.setItem('gm-guide', 'seen'); } catch { /* private browsing: the guide shows again next time */ }
+      if (innerWidth <= 640) clearOf($('panels'));
       return;
     }
     const { at, near, title, text } = GUIDE[i] as (typeof GUIDE)[number] & { near?: string };
     const el = $(at);
     tab(el.closest('.panel')!.id as Tab);
     el.classList.add('guide-on');
-    el.scrollIntoView({ block: 'nearest' });
+    $(near ?? at).scrollIntoView({ block: 'nearest' }); // on a phone, the control the step names
     $('guide-count').textContent = `Step ${i + 1} of ${GUIDE.length}`;
     $('guide-title').textContent = title;
     $('guide-text').textContent = text;
@@ -771,6 +852,7 @@ map.on('load', () => {
     const wide = innerWidth > 640;
     card.style.left = wide ? `${panel.left < innerWidth / 2 ? panel.right + 16 : panel.left - 16 - card.offsetWidth}px` : '';
     card.style.top = wide ? `${Math.max(16, Math.min(r.top, innerHeight - card.offsetHeight - 16))}px` : '';
+    if (!wide) clearOf(card); // a phone: lift the plot above the card, so the side and number it names show
     ($('guide-next') as HTMLButtonElement).focus();
   }
   const closeGuide = () => step >= 0 && guide(-1);
@@ -784,7 +866,7 @@ map.on('load', () => {
 
   // The demo plot's road side was checked on the map (D17): side 1 faces the soi. Tiles and the offline copy
   // disagree on the nearest mapped road here, so it is set, not guessed. A new drawing guesses again.
-  restore({ ring: DEMO_PLOT, roadEdge: 0, roadHint: 'Side 1 faces the soi. Change it if the plot faces another road.' });
+  restore({ ...road(), ring: DEMO_PLOT, roadEdge: 0, roadHint: 'Side 1 faces the soi. Change it if the plot faces another road.' });
   stable = current();
   setMode('idle');
   let seen = false;

@@ -269,6 +269,17 @@ button.link:disabled {
   cursor: default;
 }
 
+button:disabled,
+select:disabled,
+.views label:has(input:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button:disabled:hover {
+  background: #fff;
+}
+
 button[aria-pressed='true'] {
   background: var(--accent);
   color: #fff;
@@ -300,6 +311,21 @@ input[type='number'] {
   margin: 14px 0 0;
   font-size: 13px;
   color: var(--muted);
+}
+
+/* A value the tool guessed, until the user enters one. */
+.tag {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #fff4e5;
+  color: #8a4b00; /* as in .notice */
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.tag[hidden] {
+  display: none;
 }
 
 
@@ -378,6 +404,17 @@ input[type='number'] {
   pointer-events: none;
 }
 
+.views small {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.views small:empty {
+  display: none;
+}
+
 .views label:has(input:checked) {
   background: #fff;
   color: var(--ink);
@@ -392,12 +429,23 @@ input[type='number'] {
 /* One design: verdict, figures, then each check with its value in a right-hand column. */
 .verdict {
   margin: 16px 0 0;
-  font-weight: 600;
 }
 
-.verdict.fail { color: var(--fail); }
-.verdict.pass { color: var(--pass); }
-.verdict.warn { color: #8a4b00; } /* as in .notice */
+/* D35: solid green only when every point was checked; outlined green when some were not. */
+.badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1.5px solid;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.badge.pass { border-color: var(--pass); background: var(--pass); color: #fff; }
+.badge.partial { border-color: var(--pass); background: #fff; color: var(--pass); }
+.badge.fail { border-color: var(--fail); background: var(--fail); color: #fff; }
+.badge.warn { border-color: #e0a95a; background: #fff4e5; color: #8a4b00; } /* as in .notice */
 
 .summary {
   margin-top: 10px;
@@ -470,19 +518,40 @@ button.small {
   font-weight: 400;
 }
 
-.compare .pass {
-  font-weight: 600;
-  color: var(--pass);
+/* Side numbers on the map, as in the road-side drop-down. */
+.side-numbers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
-.compare .fail {
+.side-numbers span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 12px;
   font-weight: 600;
-  color: var(--fail);
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
 }
 
-.compare .warn {
-  font-weight: 600;
-  color: #8a4b00; /* as in .notice and .verdict.warn */
+.side-numbers span.road {
+  border-color: var(--road);
+  background: var(--road);
+  color: #fff;
+}
+
+.side-numbers span[hidden] {
+  display: none;
 }
 
 /* The tabs of the phone sheet; hidden on wider screens, where both cards show. */
@@ -698,8 +767,8 @@ h3 {
 
 .sw.plot { border: 2px solid var(--accent); background: rgb(11 114 133 / 0.15); }
 .sw.road { height: 4px; border-radius: 2px; background: var(--road); }
-.sw.zone { height: 0; border-top: 2px dashed #8c5a2b; opacity: 0.7; }
-.sw.space { border: 1px solid var(--accent); background: rgb(11 114 133 / 0.3); }
+.sw.zone { height: 7px; border-top: 2px dashed rgb(140 90 43 / 0.7); background: rgb(140 90 43 / 0.15); }
+.sw.space { border: 1.5px dashed var(--accent); background: rgb(11 114 133 / 0.12); }
 .sw.mass { border: 1px solid var(--mass-edge); background: var(--mass); }
 .sw.existing { background: var(--existing); }
 .sw.road-setback { border: 1px solid var(--road-setback); background: rgb(240 140 0 / 0.4); }
