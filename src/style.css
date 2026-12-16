@@ -302,6 +302,21 @@ input[type='number'] {
   color: var(--muted);
 }
 
+/* A value the tool guessed, until the user enters one. */
+.tag {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #fff4e5;
+  color: #8a4b00; /* as in .notice */
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.tag[hidden] {
+  display: none;
+}
+
 
 /* The side picker: the list and its map button on one row. */
 .pair {

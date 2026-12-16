@@ -109,27 +109,43 @@ export function hideBuildingsOn(map: Map, plot: LngLat[] | null) {
 // Tile `class` (OpenMapTiles) or snapshot `highway` (OSM) values that are roads a car can use.
 const CAR_ROAD = /^(motorway|trunk|primary|secondary|tertiary|minor|service|unclassified|residential|living_street|road)(_link)?$/;
 
-/** Index of the plot side nearest to a mapped road, or -1 when no road is loaded nearby. */
-export function sideNearestRoad(map: Map, plot: LngLat[]): number {
+/** For each side of the plot, the nearest road a car can use within 60 m of the side's midpoint, with its class. */
+export function roadsBySide(map: Map, plot: LngLat[]): ({ metres: number; road: string } | null)[] {
   const source = map.getSource('snapshot') ? 'snapshot' : 'openmaptiles';
   const { toLocal } = localFrame(plot[0]);
   const local = plot.map(toLocal);
   const roads = map
     .querySourceFeatures(source, source === 'openmaptiles' ? { sourceLayer: 'transportation' } : undefined)
-    .filter((f) => f.geometry.type === 'LineString' && CAR_ROAD.test(String(f.properties.class ?? f.properties.highway)))
-    .map((f) => ((f.geometry as GeoJSON.LineString).coordinates as LngLat[]).map(toLocal));
-  let best = -1;
-  let bestDist = 60; // metres: no road within this of any side means no guess
-  local.forEach((a, i) => {
+    .map((f) => ({ g: f.geometry, road: String(f.properties.class ?? f.properties.highway) }))
+    .filter(({ road }) => CAR_ROAD.test(road))
+    // Tiles often join a road's pieces into one MultiLineString.
+    .flatMap(({ g, road }) => (g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [])
+      .map((line) => ({ road, line: (line as LngLat[]).map(toLocal) })));
+  return local.map((a, i) => {
     const b = local[(i + 1) % local.length];
     const mid: XY = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    for (const road of roads)
-      for (let k = 1; k < road.length; k++) {
-        const d = segmentDistance(mid, road[k - 1], road[k]);
-        if (d < bestDist) (bestDist = d), (best = i);
+    let best: { metres: number; road: string } | null = null;
+    for (const { road, line } of roads)
+      for (let k = 1; k < line.length; k++) {
+        const d = segmentDistance(mid, line[k - 1], line[k]);
+        if (d < (best?.metres ?? 60)) best = { metres: d, road }; // metres: no road within this is no guess
       }
+    return best;
   });
-  return best;
+}
+
+// Right-of-way guesses by road class (D8), kept low: a guess too wide would overstate what may be built.
+const WIDTH_GUESS: [RegExp, number, string][] = [
+  [/^(motorway|trunk)/, 40, 'a highway'],
+  [/^primary/, 30, 'a main road'],
+  [/^secondary/, 20, 'a secondary road'],
+  [/^tertiary/, 12, 'a main soi'],
+  [/^service/, 6, 'a service lane'],
+];
+/** A guess at a road's right-of-way from its class; a soi (minor, residential and the rest) or no road gives 8 m. */
+export function widthGuess(road: string | undefined): { metres: number; kind: string } {
+  const hit = road ? WIDTH_GUESS.find(([re]) => re.test(road)) : undefined;
+  return hit ? { metres: hit[1], kind: hit[2] } : { metres: 8, kind: 'a soi' };
 }
 
 function segmentDistance([px, py]: XY, [ax, ay]: XY, [bx, by]: XY): number {

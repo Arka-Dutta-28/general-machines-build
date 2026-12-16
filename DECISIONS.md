@@ -74,6 +74,19 @@ The ASA copies are not the Royal Gazette itself. ASA is the professional body fo
 - S1 and S3 measure roads by right-of-way. S2 and S4 say "road width". We read both as right-of-way, measured between the land boundaries on either side, not the paved carriageway. BMA cl.5(4) defines it so and counts footways, planting strips and ditches in it. (Corrected after Codex's audit: an earlier version said "kerb line to kerb line", which is wrong.)
 - S1 cl.36 says that where the plan marks a road to be widened (lines ก and ข), the widening line counts as the road boundary for building setbacks. The tool takes the right-of-way as an input. OSM rarely records it, so the default is a guess from the road class, and the guess is labelled.
 - The user picks which plot edge faces the road.
+- **Class-to-width guesses (T18, Course).** When the road side changes, or a new plot gets its first side, the width resets to a guess from the class of the nearest mapped road within 60 m of that side's midpoint (tiles' `class`, the offline snapshot's `highway`; `_link` counts as its road). The input shows a "guess" tag and names the class until the user types a value. Picking the side already chosen keeps a typed width. The guesses are kept low, because a guess too wide would overstate what may be built:
+
+  | OSM class | Guess |
+  |---|---|
+  | motorway, trunk | 40 m |
+  | primary | 30 m |
+  | secondary | 20 m |
+  | tertiary | 12 m |
+  | minor, residential, unclassified, living_street, road | 8 m |
+  | service | 6 m |
+  | no mapped road within 60 m | 8 m |
+
+  - Below 10 m a high-rise is not allowed (D7), so on a soi the guess shows the 23 m cap until the user enters a wider right-of-way. The demo plot keeps its 12 m, labelled as the demo's guess.
 
 ## D9. Setback from the road (BMA Ord. cl.50, S4, and MR 55 cl.41, S2: the same bands, different coverage, see D29)
 Applies to buildings over 2 storeys or over 8 m and to commercial buildings, offices included (MR 55 cl.41), and to large buildings (BMA cl.50 only; MR 55 cl.41 does not name them, corrected on Team's T16 note). Both apply, so the union binds:

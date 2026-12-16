@@ -12,7 +12,7 @@ import {
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
 import { plotArea, localFrame, zoneShare, type LngLat, type XY } from './geo';
 import { createScene, dispose } from './scene';
-import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, sideNearestRoad, useSnapshot } from './site';
+import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, roadsBySide, useSnapshot, widthGuess } from './site';
 import { buildMassing } from './envelope';
 import { floorTable } from './floor-table.ts';
 import { verdict } from './verdict.ts';
@@ -264,13 +264,15 @@ map.on('load', () => {
       return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     };
     if (autoRoad) {
-      const side = sideNearestRoad(map, ring);
+      const near = roadsBySide(map, ring);
+      const side = near.reduce((best, r, i) => (r && r.metres < (near[best]?.metres ?? Infinity) ? i : best), -1);
       if (side >= 0) {
         roadEdge = side;
         autoRoad = false;
         $('road-hint').textContent = 'Set to the side nearest a mapped road. Change it if the plot faces another road.';
+        guessWidth(near[side]!.road);
         // A guess made late, once the roads load, is part of the plot as it stands, not an undo step.
-        if (stable && mode !== 'draw') [stable.roadEdge, stable.roadHint] = [side, $('road-hint').textContent];
+        if (mode !== 'draw') keep();
       }
     } else if (ring.length !== corners && roadMid) {
       const [x, y] = toLocal(roadMid);
@@ -536,15 +538,30 @@ map.on('load', () => {
       <ul class="checks">${rows}${open}</ul>${notices}`;
   }
 
+  // A new road side, or a new plot's first side, gets a width guessed from that road's class (D8),
+  // marked as a guess until the user types a width.
+  function guessWidth(road: string | undefined) {
+    const g = widthGuess(road);
+    widthInput.value = String(g.metres);
+    $('width-guess').hidden = false;
+    $('width-hint').textContent = (road ? `A guess for ${g.kind} (OSM: ${road}).` : `No mapped road beside this side, so ${g.metres} m is a guess.`) +
+      ' Measure boundary to boundary, or check the land office record.';
+  }
   const pickRoad = (i: number) => {
+    if (i !== roadEdge) guessWidth(roadsBySide(map, plotRing() ?? [])[i]?.road); // the same side keeps a typed width
     roadEdge = i;
     autoRoad = false;
     $('road-hint').textContent = '';
     update();
-    if (stable) [stable.roadEdge, stable.roadHint] = [i, '']; // undo keeps the side picked since
+    keep(); // undo keeps the side picked since
   };
   edgeSelect.addEventListener('change', () => pickRoad(Number(edgeSelect.value)));
-  widthInput.addEventListener('input', update);
+  widthInput.addEventListener('input', () => {
+    $('width-guess').hidden = true;
+    $('width-hint').textContent = 'Boundary to boundary, as you entered it.';
+    update();
+    keep();
+  });
   typeSelect.addEventListener('change', update);
   stationBox.addEventListener('change', update);
   $('views').addEventListener('change', render);
@@ -568,16 +585,23 @@ map.on('load', () => {
   let fresh = false; // editing a plot that was just drawn
   let note = ''; // a one-off message in the banner, such as a missed tap
 
-  // Undo: the plot, with its road side, before each finished change.
-  type Plot = { ring: LngLat[]; roadEdge: number; roadHint: string };
+  // Undo: the plot, with its road side and width, before each finished change.
+  type Road = { roadEdge: number; roadHint: string; width: string; widthHint: string; guessed: boolean };
+  type Plot = { ring: LngLat[] } & Road;
   const history: Plot[] = [];
   let stable: Plot | undefined; // the plot as of the last finished change
   let before: Plot | undefined; // the plot when editing or drawing began, for Cancel
   let historyAt = 0; // history length then
+  const road = (): Road => ({
+    roadEdge, roadHint: $('road-hint').textContent ?? '',
+    width: widthInput.value, widthHint: $('width-hint').textContent ?? '', guessed: !$('width-guess').hidden,
+  });
   const current = (): Plot | undefined => {
     const ring = plotRing();
-    return ring ? { ring, roadEdge, roadHint: $('road-hint').textContent ?? '' } : undefined;
+    return ring ? { ring, ...road() } : undefined;
   };
+  // The road side and width are not undo steps (D33): a change to them updates the plot as it stands.
+  const keep = () => stable && Object.assign(stable, road());
   function commit() {
     const now = current();
     if (stable && JSON.stringify(now) !== JSON.stringify(stable)) history.push(stable);
@@ -588,6 +612,7 @@ map.on('load', () => {
     // The road side first: adding the plot fires a change, which would otherwise guess a side.
     [roadEdge, autoRoad, corners, roadMid] = [p.roadEdge, false, p.ring.length, undefined];
     $('road-hint').textContent = p.roadHint;
+    [widthInput.value, $('width-hint').textContent, $('width-guess').hidden] = [p.width, p.widthHint, !p.guessed];
     const geometry = { type: 'Polygon' as const, coordinates: [[...p.ring, p.ring[0]]] };
     if (plotId === undefined) {
       plotId = draw.getFeatureId();
@@ -733,6 +758,7 @@ map.on('load', () => {
   draw.on('finish', (id, { mode: from }) => {
     if (from === 'polygon') {
       plotId = id;
+      guessWidth(undefined); // until a mapped road is found beside a side
       update();
       hideBuildingsOn(map, plotRing());
       history.length = Math.min(history.length, historyAt);
@@ -810,7 +836,7 @@ map.on('load', () => {
 
   // The demo plot's road side was checked on the map (D17): side 1 faces the soi. Tiles and the offline copy
   // disagree on the nearest mapped road here, so it is set, not guessed. A new drawing guesses again.
-  restore({ ring: DEMO_PLOT, roadEdge: 0, roadHint: 'Side 1 faces the soi. Change it if the plot faces another road.' });
+  restore({ ...road(), ring: DEMO_PLOT, roadEdge: 0, roadHint: 'Side 1 faces the soi. Change it if the plot faces another road.' });
   stable = current();
   setMode('idle');
   let seen = false;

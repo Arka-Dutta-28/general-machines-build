@@ -72,10 +72,10 @@
             <button id="pick-road" type="button" aria-pressed="false">Pick on map</button>
           </div>
           <p id="road-hint" class="hint"></p>
-          <label class="field">Road right-of-way, m
+          <label class="field"><span>Road right-of-way, m <span id="width-guess" class="tag">guess</span></span>
             <input id="road-width" type="number" min="1" max="100" step="0.5" value="12" />
           </label>
-          <p class="hint">Boundary to boundary. 12 m is a guess for a soi; check the land office record.</p>
+          <p id="width-hint" class="hint">12 m is the demo's guess for this soi. Measure boundary to boundary, or check the land office record.</p>
         </section>
 
         <section id="step-type">
