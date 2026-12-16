@@ -300,6 +300,14 @@ Engine rule for non-road edges, set by the design's total height H:
 - Lead's note: the clause speaks of space around the building on its own land, and the strict reading can only make the allowed space smaller. It costs at most 1 m on the road side for buildings of 15–23 m on 8–20 m roads.
 - **Engine: in** (T17, Team). Above 15 m the road side keeps at least 2 m inside the plot. On Team's 385 random passing designs, the 7 that stood closer now keep 2 m. One expected figure in `src/engine/cuts.test.ts` moved from 35.2 m to 36 m for this.
 
+## D35. Verdict badges: solid green only when every point was checked. Arka.
+- **Solid green, "Passes every check":** every check passes and nothing is listed as not checked or assumed.
+- **Outlined green, "Passes the checked rules · N points not checked":** every check that was made passes, and N points (Not checked, or Assumed, not measured) were not measured. Outlined, so it does not read as an approval.
+- **Amber** stays for zone problems only (D32): outside, partly inside, or the zone not checked.
+- **Red:** a check fails, with the count.
+- Why: "Passes every check, 2 points not checked" in solid green read as overall approval (Codex's usability retest). Amber would mix this case with the zone warnings.
+- Not yet built: T18 item 7 (Course). Until then the page shows the old solid-green line.
+
 ## Errors caught
 
 ### By Codex, checking D19–D23 against the Thai text (relayed by Arka, 2026-12-16)
