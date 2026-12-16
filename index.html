@@ -33,7 +33,12 @@
       </div>
     </div>
 
-    <div id="panels">
+    <div id="panels" data-tab="inputs">
+      <!-- Phones only: the two cards become tabs of one sheet at the foot of the screen. -->
+      <div class="tabs" role="tablist" aria-label="Panels">
+        <button id="tab-inputs" type="button" role="tab" aria-selected="true" aria-controls="inputs">Plot</button>
+        <button id="tab-results" type="button" role="tab" aria-selected="false" aria-controls="results">Results<span id="tab-gfa"></span></button>
+      </div>
       <aside id="inputs" class="panel" aria-label="Plot, road and building">
         <header>
           <div>
@@ -104,7 +109,10 @@
         </section>
 
         <section>
-          <h2>Show</h2>
+          <div class="section-head">
+            <h2>Show</h2>
+            <button id="compare" type="button" class="small" aria-pressed="false">Compare designs</button>
+          </div>
           <div id="views" class="views" role="radiogroup" aria-label="What to show in 3D">
             <label><input type="radio" name="view" value="envelope" checked /><span>Allowed space</span></label>
             <label><input type="radio" name="view" value="tower-on-podium" /><span>Tower on podium</span></label>

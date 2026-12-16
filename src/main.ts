@@ -74,11 +74,19 @@ map.addControl(new NavigationControl({ visualizePitch: true }), 'bottom-right');
 // are symmetric and #panels has no box (display: contents), so this pads nothing.
 const pad = () => {
   const r = $('panels').getBoundingClientRect();
-  const sheet = r.width > innerWidth / 2; // phones: a sheet across the top; otherwise a column on the left
-  map.setPadding({ top: sheet ? r.bottom : 0, left: sheet ? 0 : r.right, bottom: 0, right: 0 });
+  const sheet = r.width > innerWidth / 2; // phones: a sheet across the foot; otherwise a column on the left
+  map.setPadding({ top: 0, left: sheet ? 0 : r.right, bottom: sheet ? innerHeight - r.top : 0, right: 0 });
 };
 pad();
 addEventListener('resize', pad);
+// On a phone the two cards are tabs of the sheet; elsewhere both show and the tabs are hidden.
+type Tab = 'inputs' | 'results';
+const tab = (id: Tab) => {
+  $('panels').dataset.tab = id;
+  for (const t of ['inputs', 'results']) $(`tab-${t}`).setAttribute('aria-selected', String(t === id));
+};
+$('tab-inputs').addEventListener('click', () => tab('inputs'));
+$('tab-results').addEventListener('click', () => tab('results'));
 $('zone-name').textContent = zone.name;
 // On a phone the key would cover the plot, so it starts folded (the 640 px breakpoint in style.css).
 if (innerWidth <= 640) ($('legend') as HTMLDetailsElement).open = false;
@@ -328,6 +336,7 @@ map.on('load', () => {
     }
   }
 
+  let comparing = false; // both designs side by side, in place of one design's card or the rule list
   function render() {
     if (mass) three.scene.remove(mass.group), dispose(mass.group), (mass = undefined);
     const errors = $('errors');
@@ -343,12 +352,14 @@ map.on('load', () => {
       errors.hidden = !last;
       errors.textContent = last && 'errors' in last.result ? last.result.errors.join(' ') : '';
       $('design').innerHTML = '';
+      $('tab-gfa').textContent = '';
       three.repaint();
       return;
     }
     const a = last.result;
     errors.hidden = true;
     out('max-gfa', m2(a.limits.maxFloorArea));
+    out('tab-gfa', m2(a.limits.maxFloorArea));
     out('env-height', h(a.envelope.height));
     // Rounded toward the safe side, so the two add up to the plot.
     const footprint = Math.floor(a.limits.maxFootprint + 1e-6);
@@ -370,10 +381,10 @@ map.on('load', () => {
     mass = buildMassing(a, view(), localFrame(last.ring[0]).toLocal);
     three.scene.add(mass.group);
     $('cuts').innerHTML = cutsHtml(a);
-    $('rules-section').hidden = view() !== 'envelope'; // a design shows its own checklist, whose rule rows light the same parts
+    $('rules-section').hidden = comparing || view() !== 'envelope'; // a design shows its own checklist, whose rule rows light the same parts
     $('legend-class-cap').hidden = !a.envelope.cuts.some((c) => c.kind === 'class-cap');
     if (picked && !a.envelope.cuts.some((c) => c.kind === picked)) picked = null; // the road no longer refuses a high-rise
-    $('design').innerHTML = view() === 'envelope' ? '' : designHtml(a.designs[view() as Kind], a, last.ring);
+    $('design').innerHTML = comparing ? compareHtml(a, last.ring) : view() === 'envelope' ? '' : designHtml(a.designs[view() as Kind], a, last.ring);
     showRule();
   }
 
@@ -445,6 +456,31 @@ map.on('load', () => {
       (l.byRoad ? '' : ` FAR ${zone.far.max} would take ${l.floorsShort} more floor${l.floorsShort > 1 ? 's' : ''} at this shape.`) + '</p>';
   }
 
+  /** Both designs side by side, each with a button that shows it in 3D (and hides it again). */
+  function compareHtml(a: Analysis, ring: LngLat[]): string {
+    const share = shareOf(ring);
+    const kinds: Kind[] = ['tower-on-podium', 'slab'];
+    const name = (k: Kind) => document.querySelector(`input[name=view][value="${k}"]`)!.nextElementSibling!.textContent!;
+    const head = kinds.map((k) => `<th scope="col">${name(k)}${a.designs[k] ? '' : '<small>Does not fit this plot</small>'}</th>`).join('');
+    // The buttons get a row of their own, so they line up when one name wraps.
+    const show = kinds.map((k) => `<td>${!a.designs[k] ? '' : view() === k
+      ? `<button type="button" data-show="${k}" aria-pressed="true">Shown in 3D</button>`
+      : `<button type="button" data-show="${k}" aria-pressed="false">Show in 3D</button>`}</td>`).join('');
+    const row = (label: string, value: (d: Design) => string) =>
+      `<tr><th scope="row">${label}</th>${kinds.map((k) => `<td>${a.designs[k] ? value(a.designs[k]!) : '–'}</td>`).join('')}</tr>`;
+    const limit = ({ limitedBy: l }: Design) => !l ? '–' : !l.floorsShort ? 'Nothing: it uses all the floor area allowed'
+      : `${esc(l.label)}${l.value === undefined ? '' : `, ${unit(l.value, l.unit)}`}<small>${esc(l.clause)}</small>`;
+    return `<table class="compare"><thead><tr><td></td>${head}</tr><tr><td></td>${show}</tr></thead><tbody>
+      ${row('Verdict', (d) => { const v = verdict(d, share); return `<span class="${v.tone}">${v.text}</span>`; })}
+      ${row('Floor area', (d) => m2(d.gfa))}
+      ${row('Floor area ratio', (d) => `${(d.gfa / a.plotArea).toFixed(2)} of ${zone.far.max}`)}
+      ${row('Height', (d) => h(d.height))}
+      ${row('Floors', (d) => String(d.floorAreas.length))}
+      ${row('Parking', (d) => `${d.parking.spaces} spaces`)}
+      ${row('Limited by', limit)}
+    </tbody></table>`;
+  }
+
   function designHtml(d: Design | null, a: Analysis, ring: LngLat[]): string {
     if (!d) return '<p class="verdict fail">No design of this kind fits this plot.</p>';
     const { text, tone } = verdict(d, shareOf(ring));
@@ -486,6 +522,17 @@ map.on('load', () => {
   typeSelect.addEventListener('change', update);
   stationBox.addEventListener('change', update);
   $('views').addEventListener('change', render);
+  $('compare').addEventListener('click', () => {
+    comparing = !comparing;
+    $('compare').setAttribute('aria-pressed', String(comparing));
+    render();
+  });
+  $('design').addEventListener('click', (e) => {
+    const k = ((e.target as Element).closest('[data-show]') as HTMLElement | null)?.dataset.show;
+    if (!k) return;
+    (document.querySelector(`input[name=view][value="${k === view() ? 'envelope' : k}"]`) as HTMLInputElement).checked = true;
+    render();
+  });
 
   // Map modes. At rest the plot is locked, so a drag pans the map. Every other mode shows a banner on
   // the map with its instruction and Cancel; Esc cancels too.
@@ -710,6 +757,7 @@ map.on('load', () => {
     }
     const { at, near, title, text } = GUIDE[i] as (typeof GUIDE)[number] & { near?: string };
     const el = $(at);
+    tab(el.closest('.panel')!.id as Tab);
     el.classList.add('guide-on');
     el.scrollIntoView({ block: 'nearest' });
     $('guide-count').textContent = `Step ${i + 1} of ${GUIDE.length}`;
@@ -728,7 +776,7 @@ map.on('load', () => {
   const closeGuide = () => step >= 0 && guide(-1);
   $('guide-open').addEventListener('click', () => guide(0));
   // Back to step 1 at the end: on a phone, step 3 leaves the panel scrolled down to the results.
-  const endGuide = () => (guide(-1), $('step-plot').scrollIntoView({ block: 'nearest' }));
+  const endGuide = () => (guide(-1), tab('inputs'), $('step-plot').scrollIntoView({ block: 'nearest' }));
   $('guide-skip').addEventListener('click', endGuide);
   $('guide-back').addEventListener('click', () => guide(step - 1));
   $('guide-next').addEventListener('click', () => (step + 1 < GUIDE.length ? guide(step + 1) : endGuide()));
