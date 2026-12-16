@@ -161,7 +161,9 @@ Engine rule for non-road edges, set by the design's total height H:
 - It does not change the envelope, but almost every design will trigger it, so the checklist flags it. Source: an ONEP web page, not the Gazette notification.
 
 ## D16. Things outside version 1. Lead.
-- Airport height-control zones and the BMA ordinances that prohibit some building types in specific areas: version 1 assumes the demo plot lies outside them (to be checked in T1).
+- Airport height-control zones and the BMA ordinances that prohibit some building types in specific areas: not checked. Version 1 assumes a plot lies outside them (T1, not doing; Arka, feature freeze).
+- While drawing, the map stays tilted and the 3D buildings stay up (T20 item 3, not doing).
+- Compare designs shows verdict, floor area, ratio, height, floors, parking and the limiting rule, not footprint or open space; those are in each design's own card (T20 item 5, not doing).
 - Building-to-building distances on one plot (MR 55 cl.48): version 1 designs place one building per plot.
 - Fire code, lifts and structure: out of scope for a pre-architect feasibility check.
 

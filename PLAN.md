@@ -1,6 +1,8 @@
 # Plan
 
-Deadline: Fri 18 Dec 00:32 IST (2026-12-17 19:02 UTC). Target: feature-complete Thu 17 Dec 18:00 IST, leaving 6 h to polish, write up and submit.
+Deadline: Fri 18 Dec 00:32 IST (2026-12-17 19:02 UTC).
+
+**Feature freeze from 2026-12-16 (Arka): bug fixes only.** What is left is the write-up (T11) and the submission. Target: feature-complete Thu 17 Dec 18:00 IST, leaving 6 h to polish, write up and submit.
 
 ## The tool in one paragraph
 A static web page. The user draws any plot shape on a map of Bangkok, inside the traced Y.10 area. They click the plot edge that faces the road, enter the road's right-of-way width (a default is offered), and pick a building type (version 1: condominium). The page shows the rules that apply, with their clauses (DECISIONS.md D3–D15). It shows the allowed building space in 3D among the real neighbouring buildings and roads, and at least two concept designs, each with a pass/fail checklist. Any change updates everything at once, with no reload.

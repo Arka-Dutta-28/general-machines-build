@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-16 (agent/course T20 items 4 and 6 merged; deployed; feature freeze)
+1. Works: the headline figures grey out when the plot is outside or partly inside ย.10-4 (item 4); a design's assumed and not-checked points and its notices sit right under the verdict, folded to one line ("2 points assumed or not checked · Show") (item 6); the engine worker starts with the page.
+2. Checked on the production build, online and with OpenFreeMap blocked: demo 13,888 m², tower 9,008 m², outlined green badge, the fold line, no console errors. Tests: 61 pass, 0 fail.
+3. Not doing, listed as limits in D16: T20 item 3 (flatter map while drawing), item 5 (footprint and open space in Compare), and the rest of T1 (airport height zones, BMA no-build areas).
+4. **Feature freeze (Arka): bug fixes only from now.**
+5. Next: write-up (T11, Arka); transcripts and submission.
+
 ## 2026-12-16 (agent/course T20 merged; deployed)
 1. Works (Course, T20 items 1, 2, 7, the three Arka briefed): a typed width stays with its side; Undo, Ctrl/Cmd+Z and Backspace each remove exactly the last draft corner; three.js and the clipping code load after the map, the snapshot and zone file are smaller, and the basemap style and fonts preload.
 2. Slow 4G (Chrome preset, Course's run, median of 5): map 9.31 → 8.08 s, first result 10.18 → 9.16 s. Main script 512 → 345 kB gzipped.
