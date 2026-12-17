@@ -37,7 +37,7 @@ marks = {n: t - take['frames'][0][1] for n, t in take['marks']}
 callouts = {n for n, _ in take['callouts']}
 def cut_time(name):
     t = marks[name]
-    s = next(s for s in scenes if s['from'] <= t < s['from'] + s['len'] + 1e-6)
+    s = next(s for s in scenes if s['from'] - 1e-3 <= t < s['from'] + s['len'] + 1e-3)  # scenes.json rounds to 1 ms
     return s['start'] + t - s['from'] + (CALLOUT_DELAY if name in callouts else 0)  # a callout fades in after its mark
 end = max(s['start'] + s['len'] for s in scenes)
 windows = [(c, c + CALLOUT_LEN) for c in (cut_time(n) for n in callouts)]
