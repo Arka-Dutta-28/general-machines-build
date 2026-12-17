@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-17 (agent/course T22 narrated demo merged; deployed)
+1. Narrated demo by Course: `docs/demo-voice.mp4` (98.6 s, 1920 x 1080, AAC audio, 11.5 MB), voiced locally with Kokoro-82M (`af_heart`), each sentence timed to its on-screen action. The scripts to remake it are in `scripts/video/`.
+2. It is now the main video: the page header reads "Watch the narrated demo (99 s)" and links to it; README.md links it first.
+3. `docs/demo.mp4` stays as the silent version (87 s, captions only), linked from README.md. The site serves both (`demo-voice.mp4`, `demo.mp4`), since GitHub's file page does not play video.
+4. No app code changed; the freeze holds. Tests: 61 pass, 0 fail.
+5. Next: write-up (T11, Arka); transcripts and submission.
+
 ## 2026-12-16 (agent/course T21 demo video merged; deployed)
 1. Demo video by Course: `docs/demo.mp4` (87 s, 1920 x 1080, 9.4 MB) and `docs/demo-hook.gif` (first 8 s), recorded from the live site. No app code changed; the freeze holds.
 2. GitHub's file page does not play the video, so the site serves a copy at `demo.mp4` (same file; git stores it once).

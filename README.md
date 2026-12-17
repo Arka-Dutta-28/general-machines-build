@@ -4,7 +4,9 @@ A browser tool for a plot in Bangkok's zone ย.10 (high-density residential). D
 
 **Live tool:** https://arka-dutta-28.github.io/general-machines-build/
 
-**Demo video (87 s):** [watch it](https://arka-dutta-28.github.io/general-machines-build/demo.mp4) (also in [`docs/demo.mp4`](docs/demo.mp4))
+**Demo video, narrated (99 s):** [watch it](https://arka-dutta-28.github.io/general-machines-build/demo-voice.mp4) (file: [`docs/demo-voice.mp4`](docs/demo-voice.mp4))
+
+Silent version (87 s, captions only): [watch it](https://arka-dutta-28.github.io/general-machines-build/demo.mp4) (file: [`docs/demo.mp4`](docs/demo.mp4))
 
 ![The first 8 seconds of the demo](docs/demo-hook.gif)
 
