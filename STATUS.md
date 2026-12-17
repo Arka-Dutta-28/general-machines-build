@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-17 (agent/team T23 coloured map merged; deployed)
+1. Works (T23, Arka's request, an exception to the freeze): the basemap is OpenFreeMap "liberty" (coloured) instead of "positron"; buildings shaded by height in five warm tones; a light from the south-south-west and a sky when tilted; shop, food and service icons hidden, transit kept.
+2. If liberty does not load, positron is tried once, then the offline copy, as before.
+3. Checked by the lead on the production build: online, with liberty blocked (positron) and with the map server blocked (offline copy): demo 13,888 m², no console errors. Live: desktop and phone. Tests: 61 pass, 0 fail.
+4. Slow 4G (Team's run, median of 5): first result 9.76 s against 9.34 s for the old basemap on the same setup.
+5. Next: Course re-records the demo videos on the new map; write-up (T11, Arka).
+
 ## 2026-12-17 (agent/course T22 narrated demo merged; deployed)
 1. Narrated demo by Course: `docs/demo-voice.mp4` (98.6 s, 1920 x 1080, AAC audio, 11.5 MB), voiced locally with Kokoro-82M (`af_heart`), each sentence timed to its on-screen action. The scripts to remake it are in `scripts/video/`.
 2. It is now the main video: the page header reads "Watch the narrated demo (99 s)" and links to it; README.md links it first.
