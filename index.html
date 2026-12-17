@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bangkok plot study</title>
+    <link rel="icon" href="data:," />
+    <!-- The basemap style (BASEMAP in src/site.ts) and the two label fonts it asks for start downloading
+         with the page, not after the script and the tiles. If the style changes its fonts, update these. -->
+    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
+    <link rel="preload" href="https://tiles.openfreemap.org/styles/liberty" as="fetch" crossorigin />
+    <link rel="preload" href="https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/0-255.pbf" as="fetch" crossorigin />
+    <link rel="preload" href="https://tiles.openfreemap.org/fonts/Noto%20Sans%20Italic/0-255.pbf" as="fetch" crossorigin />
+    <script type="module" crossorigin src="./assets/index-DgitOHam.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-i_LCve6Q.css">
+  </head>
+  <body>
+    <div id="map"></div>
+    <!-- Top of the map: what to do in the current map mode, then the quiet working label. -->
+    <div class="top-centre">
+      <div id="banner" class="banner" role="status" aria-live="polite" hidden>
+        <p id="banner-text"></p>
+        <div class="banner-actions">
+          <button id="banner-remove" type="button">Remove a corner</button>
+          <button id="finish-plot" type="button" class="primary">Finish</button>
+          <button id="banner-done" type="button" class="primary">Done</button>
+          <button id="banner-cancel" type="button">Cancel</button>
+        </div>
+      </div>
+      <p id="status" class="status" role="status"><span class="spinner" aria-hidden="true"></span><span id="status-text">Loading the map</span></p>
+    </div>
+
+    <div id="guide" class="guide" role="dialog" aria-labelledby="guide-title" hidden>
+      <p id="guide-count" class="guide-count"></p>
+      <h2 id="guide-title"></h2>
+      <p id="guide-text"></p>
+      <div class="guide-actions">
+        <button id="guide-skip" type="button" class="link">Skip</button>
+        <button id="guide-back" type="button">Back</button>
+        <button id="guide-next" type="button" class="primary">Next</button>
+      </div>
+    </div>
+
+    <div id="panels" data-tab="inputs">
+      <!-- Phones only: the two cards become tabs of one sheet at the foot of the screen. -->
+      <div class="tabs" role="tablist" aria-label="Panels">
+        <button id="tab-inputs" type="button" role="tab" aria-selected="true" aria-controls="inputs">Plot</button>
+        <button id="tab-results" type="button" role="tab" aria-selected="false" aria-controls="results">Results<span id="tab-gfa"></span></button>
+      </div>
+      <aside id="inputs" class="panel" aria-label="Plot, road and building">
+        <header>
+          <div>
+            <h1>What can I build here?</h1>
+            <p class="sub">A plot in Bangkok, checked against its zone.</p>
+            <p class="sub"><a href="demo-voice.mp4" target="_blank" rel="noopener">Watch the narrated demo (99 s)</a></p>
+          </div>
+          <button id="guide-open" type="button" class="help" aria-label="How to use this tool" title="How to use this tool">?</button>
+        </header>
+        <p id="map-notice" class="notice" hidden></p>
+
+        <section id="step-plot">
+          <h2><span class="step">1</span>Draw your plot</h2>
+          <dl>
+            <dt>Area</dt>
+            <dd id="plot-area">–</dd>
+            <dt>Corners</dt>
+            <dd id="plot-corners">–</dd>
+          </dl>
+          <p id="hint" class="hint"></p>
+          <div class="row">
+            <button id="edit-plot" type="button" aria-pressed="false">Edit corners</button>
+            <button id="draw-new" type="button" aria-pressed="false">Draw a new plot</button>
+          </div>
+          <button id="undo" type="button" class="link" disabled>Undo last change</button>
+        </section>
+
+        <section id="step-road">
+          <h2 id="road-title"><span class="step">2</span>Which side faces the road</h2>
+          <div class="pair">
+            <select id="road-edge" aria-labelledby="road-title"></select>
+            <button id="pick-road" type="button" aria-pressed="false">Pick on map</button>
+          </div>
+          <p id="road-hint" class="hint"></p>
+          <label class="field"><span>Road right-of-way, m <span id="width-guess" class="tag">guess</span></span>
+            <input id="road-width" type="number" min="1" max="100" step="0.5" value="12" />
+          </label>
+          <p id="width-hint" class="hint">Soi Prasan Mit is 12 m officially; this branch is not listed (<a href="https://webportal.bangkok.go.th/public/vadhana/page/sub/4014" target="_blank" rel="noopener">Watthana road inventory</a>).</p>
+        </section>
+
+        <section id="step-type">
+          <h2 id="type-title"><span class="step">3</span>Building type</h2>
+          <select id="building-type" aria-labelledby="type-title">
+            <option value="condo">Condominium</option>
+            <option value="office">Office</option>
+            <option value="hotel">Hotel (not researched)</option>
+          </select>
+          <label class="check"><input id="near-station" type="checkbox" />
+            <span id="near-station-label">A mass-transit platform is within 500 m (assumed)</span></label>
+          <p class="hint">Not checked by the tool. Measure from the platform edge.</p>
+        </section>
+      </aside>
+
+      <aside id="results" class="panel" aria-label="What the rules allow" aria-live="polite">
+        <section>
+          <h2>What the rules allow</h2>
+          <p class="zone">Zone <span id="zone-name">–</span></p>
+          <p id="demo-note" class="hint">Demo plot checked against BMA sheet 1039, ย.10-4.</p>
+          <p id="zone-warn" class="notice" role="status" hidden></p>
+          <dl class="stats">
+            <div class="lead"><dt>Max floor area, parking included</dt><dd id="max-gfa">–</dd></div>
+            <div><dt>Allowed space, tallest</dt><dd id="env-height">–</dd></div>
+            <div><dt>Max footprint</dt><dd id="max-footprint">–</dd></div>
+            <div><dt>Min open space</dt><dd id="min-open">–</dd></div>
+          </dl>
+          <p id="gfa-cap" class="hint"></p>
+          <p id="env-class" class="hint"></p>
+          <p id="errors" class="errors" hidden></p>
+        </section>
+
+        <section>
+          <div class="section-head">
+            <h2>Show</h2>
+            <button id="compare" type="button" class="small" aria-pressed="false">Compare designs</button>
+          </div>
+          <div id="views" class="views" role="radiogroup" aria-label="What to show in 3D">
+            <label><input type="radio" name="view" value="envelope" checked /><span>Allowed space</span><small id="h-envelope"></small></label>
+            <label><input type="radio" name="view" value="tower-on-podium" /><span>Tower on podium</span><small id="h-tower-on-podium"></small></label>
+            <label><input type="radio" name="view" value="slab" /><span>Slab</span><small id="h-slab"></small></label>
+          </div>
+          <div id="design"></div>
+        </section>
+
+        <section id="rules-section" hidden>
+          <h2>What each rule takes away</h2>
+          <ul id="cuts" class="cuts"></ul>
+          <p class="hint">Point at a rule, or tap it, to see in 3D the part it takes away.</p>
+        </section>
+      </aside>
+    </div>
+
+    <details id="legend" class="legend" open>
+      <summary>Key</summary>
+      <ul>
+        <li><i class="sw plot"></i>Plot</li>
+        <li><i class="sw road"></i>Side facing the road</li>
+        <li><i class="sw zone"></i>Zone ย.10-4 (2013 plan), shaded inside</li>
+        <li><i class="sw space"></i>Allowed space: the limit, not a design</li>
+        <li id="legend-design" hidden><i class="sw mass"></i><span id="legend-design-name">Design</span></li>
+        <li><i class="sw existing"></i><span id="legend-existing">Existing buildings, OpenStreetMap</span></li>
+      </ul>
+      <p class="legend-head">Taken away by</p>
+      <ul>
+        <li data-rule="road-setback" role="button" tabindex="0" aria-pressed="false"><i class="sw road-setback"></i>Road setback</li>
+        <li data-rule="side-setback" role="button" tabindex="0" aria-pressed="false"><i class="sw side-setback"></i>Side setbacks</li>
+        <li data-rule="road-height" role="button" tabindex="0" aria-pressed="false"><i class="sw road-height"></i>Height limit, a slope</li>
+        <li id="legend-class-cap" data-rule="class-cap" role="button" tabindex="0" aria-pressed="false" hidden><i class="sw class-cap"></i>High-rise not allowed</li>
+        <li data-rule="open-space" role="button" tabindex="0" aria-pressed="false"><i class="sw open-space"></i>Open space</li>
+      </ul>
+    </details>
+  </body>
+</html>
