@@ -119,7 +119,10 @@ const styleFailed = () => {
   offline('The map server did not answer.');
   map.setStyle(plainStyle);
 };
-map.on('style.load', () => basemap === 'loading' && (basemap = 'ready'));
+map.on('style.load', () => {
+  dressMap(map); // before the first tiles are laid out, so removed layers cost nothing
+  if (basemap === 'loading') basemap = 'ready';
+});
 map.on('error', (e) => {
   if (!map.getSource('snapshot')) console.error(e.error); // once offline, every missing tile would log
   if (basemap === 'loading') return styleFailed();
@@ -134,7 +137,6 @@ styleTimer = setTimeout(styleFailed, 10_000);
 
 map.on('load', () => {
   status('Checking the plot against the rules');
-  dressMap(map);
   if (basemap === 'failed') useSnapshot(map);
   else if (!map.getSource('snapshot')) addBuildings(map, 'openmaptiles');
   // three.js comes in its own chunk, after the first result, so it does not hold up the engine's
