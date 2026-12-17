@@ -2,6 +2,13 @@
 
 The lead updates this after each merge. Five lines, plain words. Newest on top.
 
+## 2026-12-17 (agent/course take 7 merged; deployed)
+1. Course re-recorded both demo videos and the GIF on the liberty basemap (take 7): narrated 98.6 s, silent 87.4 s.
+2. The site's copies (`demo-voice.mp4`, `demo.mp4`) are refreshed to match `docs/`; the header and README links are unchanged.
+3. Only a one-line timing fix in `scripts/video/narrate.py`; no app code changed. Tests: 61 pass, 0 fail.
+4. Checked live: both videos play at their new lengths; the page loads with no console errors.
+5. Next: write-up (T11, Arka); transcripts and submission.
+
 ## 2026-12-17 (agent/team T23 coloured map merged; deployed)
 1. Works (T23, Arka's request, an exception to the freeze): the basemap is OpenFreeMap "liberty" (coloured) instead of "positron"; buildings shaded by height in five warm tones; a light from the south-south-west and a sky when tilted; shop, food and service icons hidden, transit kept.
 2. If liberty does not load, positron is tried once, then the offline copy, as before.
