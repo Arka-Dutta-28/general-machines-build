@@ -70,15 +70,16 @@ async function glide(x, y, ms = 700) {
   }
   pos = [x, y];
 }
-async function click(x, y, ms = 700) {
+async function click(x, y, ms = 700, name) {
   await glide(x, y, ms);
   await sleep(140);
+  if (name) mark(name); // an action the narration can start on, at mouse-down (the ripple)
   await page.mouse.down();
   await sleep(70);
   await page.mouse.up();
 }
 const centre = async (sel) => { const b = await page.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-const clickEl = async (sel, ms) => click(...(await centre(sel)), ms);
+const clickEl = async (sel, ms, name) => click(...(await centre(sel)), ms, name);
 async function glideTo(loc, ms) {
   if (!(await loc.count())) return void log.errors.push(`missing ${loc}`);
   const b = await loc.first().boundingBox();
@@ -187,31 +188,34 @@ await page.mouse.move(700, 330);
 pos = [700, 330];
 await page.evaluate(() => window.__cursor(true));
 mark('s2');
-await clickEl('#draw-new', 900);
+await clickEl('#draw-new', 900, 's2-new');
 await sleep(500);
-for (const ll of plotA) { await click(...(await P(ll)), 620); await sleep(180); }
-await click(...(await P(plotA[0])), 620); // the first corner again closes the plot
+for (const [i, ll] of plotA.entries()) { await click(...(await P(ll)), 620, `s2-corner${i + 1}`); await sleep(180); }
+await click(...(await P(plotA[0])), 620, 's2-close'); // the first corner again closes the plot
 await sleep(1300);
-await clickEl('#banner-done', 800);
+await clickEl('#banner-done', 800, 's2-done');
 await settled();
+mark('s2-space');
 await sleep(1400);
 await state('s2');
 mark('s2e');
 
 // 3. Road width 8 -> 12 -> 20 m: the high-rise cap comes and goes, the height slope moves.
 mark('s3');
-await clickEl('#road-width', 900);
+await clickEl('#road-width', 900, 's3-field');
 await page.keyboard.press('Control+a');
 await page.keyboard.type('8');
 await settled();
 await callout('c3-cap', [{ sel: '#cuts [data-rule="class-cap"]', pad: 1 }]);
 await sleep(2300);
 await state('s3-8');
+mark('s3-up12');
 for (let i = 0; i < 8; i++) { await page.keyboard.press('ArrowUp'); await sleep(150); }
 await settled();
 await callout('c3-12', [HEADLINE]);
 await sleep(2300);
 await state('s3-12');
+mark('s3-up20');
 for (let i = 0; i < 16; i++) { await page.keyboard.press('ArrowUp'); await sleep(110); }
 await settled();
 await callout('c3-20', [HEADLINE]);
@@ -225,6 +229,7 @@ for (const rule of ['road-setback', 'side-setback', 'road-height', 'open-space']
   const sel = `#cuts [data-rule="${rule}"]`;
   if (!(await page.locator(sel).count())) { log.errors.push(`no row ${rule}`); continue; }
   await glide(...(await centre(sel)), 700);
+  mark(`s4-${rule}`);
   await sleep(2200);
 }
 await glide(1150, 870, 700);
@@ -233,7 +238,7 @@ mark('s4e');
 
 // 5. Compare designs, then the tower's card: verdict, "Stops at FAR", the floor table.
 mark('s5');
-await clickEl('#compare', 800);
+await clickEl('#compare', 800, 's5-compare');
 await sleep(300);
 await callout('c5-badges', [{ sel: 'table.compare tbody tr:first-child .badge', pad: 10 }]);
 await sleep(1000);
@@ -248,17 +253,19 @@ const pick = /^Nothing/.test(limits[1] ?? '') ? 0 : 1;
 const kind = ['tower-on-podium', 'slab'][pick];
 await glideTo(page.locator('table.compare tbody tr:last-child td').nth(pick), 650);
 await sleep(600);
-await clickEl(`button[data-show="${kind}"]`, 700);
+await clickEl(`button[data-show="${kind}"]`, 700, 's5-show');
 await sleep(1100);
-await clickEl('#compare', 800);
+await clickEl('#compare', 800, 's5-card');
 await sleep(300);
 await callout('c5-stops', [{ sel: '#design p.hint', match: 'Stops at FAR' }]);
 await sleep(400);
 await glideTo(page.locator('#design p.hint', { hasText: 'Stops at FAR' }), 700);
 await sleep(1000);
+mark('s5-scroll');
 for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, 80); await sleep(60); }
 await sleep(400);
 await glideTo(page.locator('#design p.hint', { hasText: 'of plot = floor area ratio' }), 700);
+mark('s5-ratio');
 await sleep(1600);
 await state('s5');
 mark('s5e');
@@ -271,14 +278,16 @@ await sleep(800);
 
 // 7. Drag the plot out of ย.10-4: the amber warning appears and the figures grey.
 mark('s7');
-await clickEl('#edit-plot', 800);
+await clickEl('#edit-plot', 800, 's7-edit');
 await sleep(900);
 await glide(...(await P(insideA)), 700);
 await sleep(200);
+mark('s7-drag');
 await page.mouse.down();
 const [ix, iy] = pos;
 await glide(ix - 286, iy - 91, 3000);
 await sleep(300);
+mark('s7-drop');
 await page.mouse.up();
 await settled();
 await sleep(300);
@@ -329,13 +338,14 @@ mark('s6');
 await sleep(700);
 await glide(...(await centre('#building-type')), 800);
 await sleep(150);
+mark('s6-office');
 await page.evaluate(([x, y]) => window.__ripple(x, y), pos);
 await page.selectOption('#building-type', 'office');
 await settled();
 await sleep(1600);
 // Click the field's right end, so the pointer stays out of the callout crop (and off the spinner).
 const fieldSpot = async () => { const b = await page.locator('#road-width').boundingBox(); return [b.x + b.width - 55, b.y + b.height / 2]; };
-await click(...(await fieldSpot()), 800);
+await click(...(await fieldSpot()), 800, 's6-field11');
 await page.locator('#road-width').fill('11');
 await settled();
 await callout('c6-11', [{ sel: 'label.field:has(#road-width)', maxWidth: 170 }, HEADLINE]);
@@ -343,7 +353,7 @@ await sleep(300);
 await glide(...(await centre('#max-gfa')), 800);
 await sleep(1900);
 await state('s6-11');
-await click(...(await fieldSpot()), 800);
+await click(...(await fieldSpot()), 800, 's6-field12.5');
 await page.locator('#road-width').fill('12.5');
 await settled();
 await callout('c6-12.5', [{ sel: 'label.field:has(#road-width)', maxWidth: 170 }, HEADLINE]);

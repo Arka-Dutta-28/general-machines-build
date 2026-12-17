@@ -48,6 +48,8 @@ scenes.forEach(([s, keep, caption], i) => {
   t += len;
 });
 const total = t;
+// Where each scene sits in the cut (start, len) and in the take (from, seconds after the first frame), for narrate.py.
+fs.writeFileSync(`${dir}/scenes.json`, JSON.stringify(scenes.map(([s]) => ({ scene: s, start: +start[s][0].toFixed(3), len: +start[s][2].toFixed(3), from: +at[s].toFixed(3) }))));
 // Framed callout images: crops at 2.5x (stacked if two), a white mat, a teal frame, a soft shadow.
 const inputs = [];
 const overlays = [];
