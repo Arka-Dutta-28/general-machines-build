@@ -1,0 +1,25 @@
+# One sentence per line: the recorder mark it starts on | the sentence, numbers as words, as spoken.
+# A third field "slow" stretches a camera move by slowing it, not by holding a frame.
+s1 | Say you own a plot in Bangkok. Before you pay an architect, what can you actually build?
+s2-new | I start a new plot, and draw it exactly as it is, corner by corner. Any shape works.
+s2-close | Now I close it, and the tool works out the space the law allows, on the real street.
+s3-field | I set the road width. Below ten metres, the rules allow no high-rise.
+s3-up12 | Now I widen the road, and the rules respond: the building can rise.
+s3-up20 | I widen it more, and the space climbs, up to fifty-four thousand square metres here.
+s4 | Every rule is visible.
+s4-road-setback | I point at the road setback, and see exactly what it takes away.
+s4-side-setback | Then the side setbacks, and what they remove.
+s4-road-height | Then the height plane, and the part it cuts off.
+s4-open-space | And last, the open space, and what it takes away.
+s5-compare | Then I compare two concept designs, a tower on a podium and a slab, each checked clause by clause.
+s5-show | I show the slab, and open its card.
+c5-stops | The rule that stops it is named, with its clause.
+s5-scroll | And the floor areas add up, floor by floor.
+s6 | Now a plot on Soi thirty-one.
+s6-office | I switch it to an office, and the rules switch with it.
+s6-field11 | On an eleven-metre road, the office is capped at ten thousand square metres.
+s6-field12.5 | At its official twelve and a half metres, the cap lifts.
+s7-edit | Next, I edit the plot.
+s7-drag | I drag it outside the zone we verified. | slow
+s7-drop | When I let go, it tells me so, instead of pretending.
+s8 | I pull back for the full view. Every limit cites its clause. Try it yourself, at the link below. | slow
