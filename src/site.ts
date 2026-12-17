@@ -50,6 +50,8 @@ export function addBuildings(map: Map, source: Source) {
 /** Light for the extrusions (one sun, from the south-south-west) and a sky with a pale horizon. Setting a style resets both. */
 export function dressMap(map: Map) {
   if (map.getLayer('building-3d')) map.removeLayer('building-3d'); // liberty's own extrusions would double ours and ignore the plot
+  // Liberty's shop, food and service icons crowd the plot and its corner markers; the transit stations stay.
+  for (const id of ['poi_r1', 'poi_r7', 'poi_r20']) if (map.getLayer(id)) map.removeLayer(id);
   map.setLight({ anchor: 'map', position: [1.5, 210, 35], color: '#ffffff', intensity: 0.4 });
   map.setSky({ 'sky-color': '#a9cbe8', 'horizon-color': '#f3eee6', 'fog-color': '#f3eee6', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6 });
 }
