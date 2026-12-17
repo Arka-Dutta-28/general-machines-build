@@ -4,7 +4,9 @@ import { localFrame, type LngLat, type XY } from './geo';
 // Buildings and roads come from the basemap's own vector tiles: OpenStreetMap data in the OpenMapTiles
 // schema, served by OpenFreeMap. Live Overpass queries were tried and dropped: on 2026-12-16 the main
 // server was at capacity, one mirror was broken and the third took 25 s.
-export const BASEMAP = 'https://tiles.openfreemap.org/styles/positron';
+export const BASEMAP = 'https://tiles.openfreemap.org/styles/liberty';
+/** Tried if the liberty style does not load; if this fails too, the offline copy below. */
+export const FALLBACK_BASEMAP = 'https://tiles.openfreemap.org/styles/positron';
 
 // If OpenFreeMap fails, a snapshot of the demo area ships with the site (scripts/snapshot-osm.mjs).
 const SNAPSHOT_URL = new URL('data/osm-demo.geojson', document.baseURI).href;
@@ -33,14 +35,23 @@ export function addBuildings(map: Map, source: Source) {
       minzoom: 14,
       filter: ['all', ...VISIBLE],
       paint: {
-        'fill-extrusion-color': '#dcd7cf',
+        // Warm and light, darker as they get taller, so the teal envelope and designs stay the strongest colour.
+        'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 0],
+          0, '#f6f0e8', 12, '#eee3d4', 30, '#e4d3bd', 60, '#d8c0a2', 120, '#c8aa88'],
         'fill-extrusion-height': ['get', 'render_height'],
         'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], // the snapshot omits a base of 0
-        'fill-extrusion-opacity': 0.92,
+        'fill-extrusion-opacity': 0.9,
       },
     },
     under(map),
   );
+}
+
+/** Light for the extrusions (one sun, from the south-south-west) and a sky with a pale horizon. Setting a style resets both. */
+export function dressMap(map: Map) {
+  if (map.getLayer('building-3d')) map.removeLayer('building-3d'); // liberty's own extrusions would double ours and ignore the plot
+  map.setLight({ anchor: 'map', position: [1.5, 210, 35], color: '#ffffff', intensity: 0.4 });
+  map.setSky({ 'sky-color': '#a9cbe8', 'horizon-color': '#f3eee6', 'fog-color': '#f3eee6', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6 });
 }
 
 /** Draw roads and buildings from the shipped snapshot, and drop the tile buildings if there are any. */

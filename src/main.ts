@@ -13,7 +13,7 @@ import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
 import { plotArea, localFrame, type LngLat, type XY } from './geo';
 import type { zoneShare } from './overlap';
 import type { createScene, dispose } from './scene';
-import { addBuildings, BASEMAP, hideBuildingsOn, plainStyle, roadsBySide, useSnapshot, widthGuess } from './site';
+import { addBuildings, BASEMAP, dressMap, FALLBACK_BASEMAP, hideBuildingsOn, plainStyle, roadsBySide, useSnapshot, widthGuess } from './site';
 import type { buildMassing } from './envelope';
 import { floorTable } from './floor-table.ts';
 import { verdict } from './verdict.ts';
@@ -105,8 +105,16 @@ const offline = (why: string) => {
   notice.hidden = false;
   $('legend-existing').textContent = 'Existing buildings, OpenStreetMap (offline copy)';
 };
+let fallback: string | undefined = FALLBACK_BASEMAP; // if liberty fails, positron once, then the offline copy
+let styleTimer: ReturnType<typeof setTimeout>;
 const styleFailed = () => {
   if (basemap !== 'loading') return;
+  clearTimeout(styleTimer);
+  if (fallback) {
+    map.setStyle(fallback);
+    fallback = undefined;
+    return void (styleTimer = setTimeout(styleFailed, 10_000));
+  }
   basemap = 'failed';
   offline('The map server did not answer.');
   map.setStyle(plainStyle);
@@ -122,10 +130,11 @@ map.on('error', (e) => {
     useSnapshot(map);
   }
 });
-setTimeout(styleFailed, 10_000);
+styleTimer = setTimeout(styleFailed, 10_000);
 
 map.on('load', () => {
   status('Checking the plot against the rules');
+  dressMap(map);
   if (basemap === 'failed') useSnapshot(map);
   else if (!map.getSource('snapshot')) addBuildings(map, 'openmaptiles');
   // three.js comes in its own chunk, after the first result, so it does not hold up the engine's

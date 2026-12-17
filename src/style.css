@@ -804,7 +804,7 @@ h3 {
 .sw.zone { height: 7px; border-top: 2px dashed rgb(140 90 43 / 0.7); background: rgb(140 90 43 / 0.15); }
 .sw.space { border: 1.5px dashed var(--accent); background: rgb(11 114 133 / 0.12); }
 .sw.mass { border: 1px solid var(--mass-edge); background: var(--mass); }
-.sw.existing { background: var(--existing); }
+.sw.existing { background: linear-gradient(90deg, #f6f0e8, #e4d3bd 55%, #c8aa88); }
 .sw.road-setback { border: 1px solid var(--road-setback); background: rgb(240 140 0 / 0.4); }
 .sw.side-setback { border: 1px solid var(--side-setback); background: rgb(112 72 232 / 0.4); }
 .sw.road-height { border: 1px solid var(--road-height); background: rgb(214 51 108 / 0.4); }
